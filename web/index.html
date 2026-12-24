@@ -13,7 +13,7 @@
     <main>
       <header>
         <h1>数独</h1>
-        <p class="level">难度 <span id="level"></span></p>
+        <p class="level"><span id="level-label"></span> <span id="level"></span></p>
         <button id="new" type="button">新游戏</button>
       </header>
 
@@ -32,6 +32,7 @@
           <button id="undo" type="button">撤销</button>
           <button id="redo" type="button">重做</button>
           <button id="hint" type="button">提示</button>
+          <button id="share" type="button">分享</button>
         </div>
         <section id="hint-panel" aria-labelledby="hint-name" hidden>
           <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
@@ -48,13 +49,24 @@
     <dialog id="new-dialog" aria-labelledby="new-title">
       <form method="dialog">
         <h2 id="new-title">开始新游戏</h2>
-        <p>现在这局会被替换，无法找回。</p>
+        <button id="daily" value="daily"></button>
+        <button id="back" value="back">回到之前那局</button>
+        <p id="replace-note"></p>
         <div class="choices">
           <button value="0">简单</button>
           <button value="1">普通</button>
           <button value="2">困难</button>
         </div>
-        <button value="cancel" class="quiet">继续这局</button>
+        <button value="" class="quiet">继续这局</button>
+      </form>
+    </dialog>
+
+    <dialog id="link-dialog" aria-labelledby="link-title">
+      <form method="dialog">
+        <h2 id="link-title">打开分享的题目？</h2>
+        <p>你有一局还没做完，打开后会被替换，无法找回。</p>
+        <button value="open">打开分享的题目</button>
+        <button value="" class="quiet">保留我的那局</button>
       </form>
     </dialog>
   </body>

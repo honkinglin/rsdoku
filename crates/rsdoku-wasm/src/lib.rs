@@ -26,6 +26,16 @@ impl From<Difficulty> for core::Difficulty {
     }
 }
 
+impl From<core::Difficulty> for Difficulty {
+    fn from(difficulty: core::Difficulty) -> Self {
+        match difficulty {
+            core::Difficulty::Easy => Self::Easy,
+            core::Difficulty::Normal => Self::Normal,
+            core::Difficulty::Hard => Self::Hard,
+        }
+    }
+}
+
 /// What happened to a move.
 #[wasm_bindgen]
 pub enum MoveResult {
@@ -132,6 +142,25 @@ impl Game {
     pub fn generate(seed: u64, difficulty: Difficulty) -> Self {
         let puzzle = core::Puzzle::generate(seed, difficulty.into());
         Self(core::Game::new(*puzzle.givens()))
+    }
+
+    /// Starts a puzzle given as 81 digits, with 0 for empty cells. Throws
+    /// unless it has exactly one solution.
+    #[wasm_bindgen(js_name = fromPuzzle)]
+    pub fn from_puzzle(text: &str) -> Result<Self, JsError> {
+        let puzzle = core::Puzzle::from_givens(text.parse()?)
+            .ok_or_else(|| JsError::new("puzzle must have exactly one solution"))?;
+        Ok(Self(core::Game::new(*puzzle.givens())))
+    }
+
+    /// The puzzle being played, in the format of `fromPuzzle()`.
+    pub fn puzzle(&self) -> String {
+        self.0.givens().to_string().replace('.', "0")
+    }
+
+    /// The difficulty of the puzzle being played.
+    pub fn difficulty(&self) -> Difficulty {
+        core::Difficulty::of(self.0.givens()).into()
     }
 
     /// Restores a game from `save()`. Throws if the text is not a valid save.

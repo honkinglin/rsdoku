@@ -1,7 +1,7 @@
 use std::ops::RangeInclusive;
 
 use crate::rng::Rng;
-use crate::solver::{has_unique_solution, random_solution};
+use crate::solver::{has_unique_solution, random_solution, solve};
 use crate::{Board, Position, Technique, rate};
 
 /// How hard a generated puzzle is, by the reasoning it takes to solve.
@@ -31,6 +31,16 @@ impl Difficulty {
         }
     }
 
+    /// The difficulty of any puzzle, judged by its [rating](rate) alone.
+    /// Puzzles that need harder techniques than these count as hard.
+    pub fn of(givens: &Board) -> Self {
+        let rating = rate(givens);
+        Self::ALL
+            .into_iter()
+            .find(|difficulty| rating.is_some_and(|r| difficulty.techniques().contains(&r)))
+            .unwrap_or(Self::Hard)
+    }
+
     /// The possible [ratings](rate) of puzzles of this difficulty.
     pub const fn techniques(self) -> RangeInclusive<Technique> {
         match self {
@@ -41,7 +51,7 @@ impl Difficulty {
     }
 }
 
-/// A generated puzzle with exactly one solution.
+/// A puzzle with exactly one solution.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Puzzle {
     givens: Board,
@@ -64,6 +74,13 @@ impl Puzzle {
                 return Self { givens, solution };
             }
         }
+    }
+
+    /// Uses clues from elsewhere, or returns `None` if they do not have
+    /// exactly one solution.
+    pub fn from_givens(givens: Board) -> Option<Self> {
+        let solution = solve(&givens)?;
+        has_unique_solution(&givens).then_some(Self { givens, solution })
     }
 
     /// The starting clues.

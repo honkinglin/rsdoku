@@ -82,3 +82,22 @@ test("mistakes are reported", () => {
   game.place(cell, wrong);
   assert.deepEqual([...game.mistakes()], [cell]);
 });
+
+test("a puzzle can be passed on without its progress", () => {
+  for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard]) {
+    const game = Game.generate(1n, difficulty);
+    game.place(firstEmpty(game), 1);
+    assert.match(game.puzzle(), /^[0-9]{81}$/);
+
+    const copy = Game.fromPuzzle(game.puzzle());
+    assert.equal(copy.puzzle(), game.puzzle());
+    assert.equal(copy.difficulty(), difficulty);
+    assert.equal(copy.canUndo(), false);
+  }
+});
+
+test("puzzles without exactly one solution are rejected", () => {
+  for (const text of ["", "0".repeat(81), "55" + "0".repeat(79), "x".repeat(81)]) {
+    assert.throws(() => Game.fromPuzzle(text));
+  }
+});

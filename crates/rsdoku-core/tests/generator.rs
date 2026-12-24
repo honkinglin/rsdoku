@@ -1,4 +1,4 @@
-use rsdoku_core::{Difficulty, Puzzle, has_unique_solution, rate, solve};
+use rsdoku_core::{Board, Difficulty, Puzzle, has_unique_solution, rate, solve};
 
 fn check_puzzles(difficulty: Difficulty) {
     for seed in (0..60).chain([u64::MAX]) {
@@ -9,6 +9,8 @@ fn check_puzzles(difficulty: Difficulty) {
         assert_eq!(givens.filled().count(), difficulty.clues(), "{context}");
         let rating = rate(givens).expect("solvable without guessing");
         assert!(difficulty.techniques().contains(&rating), "{context}");
+        assert_eq!(Difficulty::of(givens), difficulty, "{context}");
+        assert_eq!(Puzzle::from_givens(*givens).as_ref(), Some(&puzzle));
         assert!(puzzle.solution().is_solved(), "{context}");
         assert_eq!(solve(givens).as_ref(), Some(puzzle.solution()), "{context}");
     }
@@ -28,6 +30,13 @@ fn normal_puzzles_are_unique_and_normal() {
 #[test]
 fn hard_puzzles_are_unique_and_hard() {
     check_puzzles(Difficulty::Hard);
+}
+
+#[test]
+fn clues_without_exactly_one_solution_are_rejected() {
+    assert_eq!(Puzzle::from_givens(Board::EMPTY), None);
+    let conflicting: Board = format!("55{}", ".".repeat(79)).parse().unwrap();
+    assert_eq!(Puzzle::from_givens(conflicting), None);
 }
 
 #[test]

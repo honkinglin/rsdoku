@@ -6,7 +6,8 @@ Sudoku in Rust, playable in the browser through WebAssembly. A terminal version
 is planned.
 
 The web game has three difficulties, pencil marks, undo and redo, and marks
-conflicting digits. Its hints explain why a digit goes where it does. It works with a keyboard or by touch, and saves your
+conflicting digits. Its hints explain why a digit goes where it does.
+There is a daily puzzle, and any puzzle can be shared as a link. It works with a keyboard or by touch, and saves your
 progress in the browser. Its interface is in Chinese.
 
 | Directory | Contents |

@@ -110,6 +110,11 @@ impl Game {
         }
     }
 
+    /// The starting clues.
+    pub const fn givens(&self) -> &Board {
+        &self.givens
+    }
+
     /// The current board.
     pub const fn board(&self) -> &Board {
         &self.board

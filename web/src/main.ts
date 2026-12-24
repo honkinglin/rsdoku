@@ -2,8 +2,10 @@ import "@fontsource/atkinson-hyperlegible/latin-700.css";
 import "@fontsource/patrick-hand/latin-400.css";
 import "./style.css";
 import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
+import { dailyPuzzle, nameDate, today } from "./daily";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
-import { type Session, restore, store } from "./storage";
+import { linkTo, share, takeLinkedPuzzle } from "./share";
+import { type Session, lastSlot, restore, store } from "./storage";
 
 const LEVELS: Record<Difficulty, string> = {
   [Difficulty.Easy]: "简单",
@@ -29,9 +31,13 @@ const redoButton = element<HTMLButtonElement>("redo");
 const hintButton = element<HTMLButtonElement>("hint");
 const hintPanel = element("hint-panel");
 const hintNext = element<HTMLButtonElement>("hint-next");
-const dialog = element<HTMLDialogElement>("new-dialog");
+const newDialog = element<HTMLDialogElement>("new-dialog");
+const linkDialog = element<HTMLDialogElement>("link-dialog");
 
 let session: Session;
+let difficulty: Difficulty;
+/** A puzzle from a link, waiting for the player to agree to open it. */
+let linkedGame: Game | null = null;
 let selected = CENTER;
 let notesMode = false;
 /** The steps being explained and which one is showing. */
@@ -111,13 +117,99 @@ function toggleNotesMode() {
   render();
 }
 
-function start(difficulty: Difficulty) {
-  const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
+/** Switches to another game. The current one is already stored. */
+function open(next: Session, message = "") {
   session?.game.free();
-  session = { difficulty, game: Game.generate(seed, difficulty) };
+  session = next;
+  difficulty = next.game.difficulty();
   selected = CENTER;
   notesMode = false;
   gameChanged();
+  if (message) status.textContent = message;
+}
+
+function openNew(level: Difficulty, message?: string) {
+  const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
+  open({ slot: "free", game: Game.generate(seed, level) }, message);
+}
+
+function openFree() {
+  const saved = restore("free");
+  if (typeof saved === "object") open(saved);
+  else openNew(Difficulty.Easy, saved === "unreadable" ? "上次的进度读不出来，已开始新的一局" : "");
+}
+
+function openDaily() {
+  const saved = restore("daily");
+  open(typeof saved === "object" && saved.date === today() ? saved : dailyPuzzle(today()));
+}
+
+/** Carries on where the player left off. */
+function resume() {
+  const saved = lastSlot() === "daily" ? restore("daily") : "none";
+  if (typeof saved === "object") open(saved);
+  else openFree();
+}
+
+/** Opens the puzzle in the address bar, asking first if it would replace an
+    unfinished game. */
+function openLink() {
+  const linked = takeLinkedPuzzle();
+  if (linked === "none") return;
+  if (linked === "invalid") {
+    status.textContent = "分享链接里的题目不完整或有误，打不开";
+    return;
+  }
+  const saved = restore("free");
+  if (typeof saved === "object") {
+    const { game } = saved;
+    if (game.puzzle() === linked.puzzle()) {
+      linked.free();
+      open(saved);
+      return;
+    }
+    const unfinished = (game.canUndo() || game.canRedo()) && !game.isSolved();
+    game.free();
+    if (unfinished) {
+      linkedGame?.free();
+      linkedGame = linked;
+      status.textContent = "";
+      if (!linkDialog.open) linkDialog.showModal();
+      return;
+    }
+  }
+  open({ slot: "free", game: linked });
+}
+
+function onLinkChoice(choice: string) {
+  if (choice !== "open" || !linkedGame) return;
+  open({ slot: "free", game: linkedGame });
+  linkedGame = null;
+}
+
+/** Calls back with the value of the button pressed in a dialog. Dismissing it,
+    such as with Escape, does nothing. */
+function onChoice(dialog: HTMLDialogElement, callback: (choice: string) => void) {
+  // Not the "close" event, which can arrive after the dialog is open again.
+  dialog.addEventListener("submit", (event) => {
+    if (event.submitter instanceof HTMLButtonElement) callback(event.submitter.value);
+  });
+}
+
+function showNewDialog() {
+  const isDaily = session.slot === "daily";
+  element("daily").textContent = `每日一题 ${nameDate(today())}`;
+  element("daily").hidden = isDaily && session.date === today();
+  element("back").hidden = !isDaily;
+  element("replace-note").textContent = `或者选个难度，${isDaily ? "之前" : "现在"}那局会被替换：`;
+  newDialog.showModal();
+}
+
+function onNewChoice(choice: string) {
+  const level = LEVEL_ORDER.find((level) => String(level) === choice);
+  if (level !== undefined) openNew(level);
+  else if (choice === "daily") openDaily();
+  else if (choice === "back") openFree();
 }
 
 function showHint() {
@@ -173,7 +265,7 @@ function gameChanged() {
 }
 
 function render() {
-  const { game, difficulty } = session;
+  const { game, date } = session;
   const digits = game.digits();
   const notes = game.notes();
   const conflicts = new Set(game.conflicts());
@@ -213,7 +305,8 @@ function render() {
   notesButton.setAttribute("aria-pressed", String(notesMode));
   undoButton.disabled = !game.canUndo();
   redoButton.disabled = !game.canRedo();
-  element("level").textContent = LEVELS[difficulty];
+  element("level-label").textContent = date ? "每日" : "难度";
+  element("level").textContent = date ? nameDate(date) : LEVELS[difficulty];
   document.body.classList.toggle("solved", solved);
 }
 
@@ -271,7 +364,7 @@ const ARROWS: Record<string, [row: number, col: number]> = {
 };
 
 function onKeyDown(event: KeyboardEvent) {
-  if (dialog.open || event.altKey) return;
+  if (document.querySelector("dialog[open]") || event.altKey) return;
   const key = event.key.toLowerCase();
 
   if (event.ctrlKey || event.metaKey) {
@@ -301,14 +394,8 @@ function onKeyDown(event: KeyboardEvent) {
 
 async function main() {
   await init();
-  const restored = restore();
-  if (typeof restored === "object") {
-    session = restored;
-    gameChanged();
-  } else {
-    start(Difficulty.Easy);
-    if (restored === "unreadable") status.textContent = "上次的进度读不出来，已开始新的一局";
-  }
+  resume();
+  openLink();
 
   document.addEventListener("keydown", onKeyDown);
   notesButton.addEventListener("click", toggleNotesMode);
@@ -317,15 +404,13 @@ async function main() {
   element("hint-close").addEventListener("click", closeHint);
   undoButton.addEventListener("click", () => travel("undo"));
   redoButton.addEventListener("click", () => travel("redo"));
-  element("new").addEventListener("click", () => {
-    dialog.returnValue = "";
-    dialog.showModal();
+  element("share").addEventListener("click", async () => {
+    status.textContent = await share(linkTo(session.game));
   });
-  dialog.addEventListener("close", () => {
-    // Anything but a level, such as pressing Escape, keeps the current game.
-    const level = LEVEL_ORDER.find((level) => String(level) === dialog.returnValue);
-    if (level !== undefined) start(level);
-  });
+  element("new").addEventListener("click", showNewDialog);
+  onChoice(newDialog, onNewChoice);
+  onChoice(linkDialog, onLinkChoice);
+  window.addEventListener("hashchange", openLink);
 }
 
 main().catch((error: unknown) => {

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#d5e6da" />
+    <meta name="description" content="打开就能玩的数独，每道题只有一个解，进度自动保存。" />
+    <title>数独</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>数独</h1>
+        <p class="level">难度 <span id="level"></span></p>
+        <button id="new" type="button">新游戏</button>
+      </header>
+
+      <div class="sheet">
+        <div id="board" role="grid" aria-label="数独棋盘"></div>
+        <svg id="tick" viewBox="0 0 100 100" aria-hidden="true">
+          <path pathLength="1" d="M16 54 C24 60 32 70 39 82 C50 54 66 32 90 14" />
+        </svg>
+      </div>
+
+      <div class="controls">
+        <p id="status" role="status"></p>
+        <div id="keypad" role="group" aria-label="数字键"></div>
+        <div class="tools">
+          <button id="notes" type="button" aria-pressed="false">笔记</button>
+          <button id="undo" type="button">撤销</button>
+          <button id="redo" type="button">重做</button>
+        </div>
+        <p class="keys">方向键移动，1–9 填数，退格擦除，N 切换笔记，Ctrl/⌘+Z 撤销</p>
+      </div>
+    </main>
+
+    <dialog id="new-dialog" aria-labelledby="new-title">
+      <form method="dialog">
+        <h2 id="new-title">开始新游戏</h2>
+        <p>现在这局会被替换，无法找回。</p>
+        <div class="choices">
+          <button value="0">简单</button>
+          <button value="1">普通</button>
+          <button value="2">困难</button>
+        </div>
+        <button value="cancel" class="quiet">继续这局</button>
+      </form>
+    </dialog>
+  </body>
+</html>

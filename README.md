@@ -2,16 +2,27 @@
 
 [简体中文](README.zh-CN.md)
 
-A Sudoku library in Rust, built to be shared by a terminal game and a
-WebAssembly web game. Only the core library exists so far; the two games are
-planned.
+Sudoku in Rust, playable in the browser through WebAssembly. A terminal version
+is planned.
+
+The web game has three difficulties, pencil marks, undo and redo, and marks
+conflicting digits. It works with a keyboard or by touch, and saves your
+progress in the browser. Its interface is in Chinese.
+
+| Directory | Contents |
+| --- | --- |
+| `crates/rsdoku-core` | Board, solver, generator and game state |
+| `crates/rsdoku-wasm` | JavaScript bindings for the core |
+| `web` | The web game, in TypeScript |
+
+## Core library
 
 `rsdoku-core` has no runtime dependencies and does no I/O. It provides:
 
 - a puzzle generator whose puzzles always have exactly one solution, and which
   gives the same puzzle for the same seed on every platform
 - a solver that can also count solutions
-- game state with pencil marks, undo and redo
+- game state with pencil marks, undo, redo and saving to text
 
 ```rust
 use rsdoku_core::{Difficulty, Game, Puzzle};
@@ -25,11 +36,25 @@ Difficulty currently only sets the number of clues (40, 34 or 28).
 
 ## Development
 
+The web game needs Node.js 22.12 or later,
+[wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and the
+`wasm32-unknown-unknown` Rust target.
+
 ```sh
-cargo test
-cargo clippy --all-targets
-cargo build -p rsdoku-core --target wasm32-unknown-unknown
+cargo test                 # Rust tests
+cd web
+npm install
+npm run dev                # play locally
+npm run build && npm test  # production build and binding tests
 ```
+
+`npm run dev` compiles the Rust code once at startup. Run `npm run wasm` after
+changing it.
+
+## Deployment
+
+Pushing to `main` publishes the web game to GitHub Pages once CI passes. In a
+new repository, first set Settings > Pages > Source to "GitHub Actions".
 
 ## Acknowledgements
 

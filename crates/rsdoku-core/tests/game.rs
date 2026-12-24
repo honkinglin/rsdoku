@@ -1,5 +1,7 @@
 use proptest::prelude::*;
-use rsdoku_core::{Board, Difficulty, Digit, DigitSet, Game, MoveError, Position, Puzzle};
+use rsdoku_core::{
+    Board, Difficulty, Digit, DigitSet, Game, LoadError, MoveError, Position, Puzzle,
+};
 
 fn pos(row: usize, col: usize) -> Position {
     Position::new(row, col).unwrap()
@@ -94,6 +96,45 @@ fn filling_in_the_solution_wins() {
     assert!(game.is_solved());
 }
 
+#[test]
+fn saves_from_this_version_stay_readable() {
+    let mut game = game();
+    game.toggle_note(pos(1, 1), digit(3)).unwrap();
+    game.toggle_note(pos(1, 1), digit(7)).unwrap();
+    game.place(pos(1, 1), digit(7)).unwrap();
+    game.erase(pos(1, 1)).unwrap();
+    game.undo();
+    // Players have saves in this format, so it must not change by accident.
+    let save = format!("rsdoku1 5{} 1 10?3 10?37 10=7 10?", ".".repeat(80));
+    assert_eq!(game.save(), save);
+    assert_eq!(Game::load(&save).unwrap().save(), save);
+}
+
+#[test]
+fn damaged_saves_are_rejected() {
+    let givens = format!("5{}", ".".repeat(80));
+    for text in ["", "rsdoku2", "hello world"] {
+        assert_eq!(Game::load(text).unwrap_err(), LoadError::UnknownVersion);
+    }
+    for rest in [
+        String::new(),
+        "5.. 0".to_owned(),
+        givens.clone(),
+        format!("{givens} x"),
+        format!("{givens} 1"),      // Nothing to undo.
+        format!("{givens} 0 0=1"),  // Changes a clue.
+        format!("{givens} 0 81=1"), // Off the board.
+        format!("{givens} 0 1=0"),
+        format!("{givens} 0 1=12"),
+        format!("{givens} 0 1="),
+        format!("{givens} 0 1?x"),
+        format!("{givens} 0 1"),
+    ] {
+        let text = format!("rsdoku1 {rest}");
+        assert_eq!(Game::load(&text).unwrap_err(), LoadError::Corrupt, "{text}");
+    }
+}
+
 type Snapshot = (Board, Vec<DigitSet>);
 
 fn snapshot(game: &Game) -> Snapshot {
@@ -104,6 +145,39 @@ fn snapshot(game: &Game) -> Snapshot {
 }
 
 proptest! {
+    #[test]
+    fn loading_never_panics(text in "rsdoku1 [5.]{81} [0-3]( [0-9]{1,2}[=?][0-9]{0,3}){0,5}") {
+        let _ = Game::load(&text);
+    }
+
+    #[test]
+    fn save_and_load_keep_the_board_and_whole_history(
+        moves in prop::collection::vec((0..4u8, 0..6usize, 1..=3u8), 0..60)
+    ) {
+        let mut game = game();
+        for (kind, index, value) in moves {
+            let cell = Position::from_index(index).unwrap();
+            let _ = match kind {
+                0 => game.place(cell, digit(value)),
+                1 => game.erase(cell),
+                2 => game.toggle_note(cell, digit(value)),
+                _ => { game.undo(); Ok(()) }
+            };
+        }
+        let mut loaded = Game::load(&game.save()).unwrap();
+        prop_assert_eq!(snapshot(&loaded), snapshot(&game));
+        while game.redo().is_some() {
+            prop_assert!(loaded.redo().is_some());
+            prop_assert_eq!(snapshot(&loaded), snapshot(&game));
+        }
+        prop_assert!(!loaded.can_redo());
+        while game.undo().is_some() {
+            prop_assert!(loaded.undo().is_some());
+            prop_assert_eq!(snapshot(&loaded), snapshot(&game));
+        }
+        prop_assert!(!loaded.can_undo());
+    }
+
     #[test]
     fn undo_and_redo_retrace_every_move(
         // Few cells and digits, so that moves often hit the same cell.

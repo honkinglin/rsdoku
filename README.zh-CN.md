@@ -2,13 +2,23 @@
 
 [English](README.md)
 
-用 Rust 写的数独库，供终端版和 WebAssembly 网页版共用。目前只有核心库，两个游戏界面还在计划中。
+用 Rust 写的数独，通过 WebAssembly 在浏览器里玩。终端版还在计划中。
+
+网页版有三档难度，支持笔记、撤销和重做，会标出冲突的数字。键盘和触屏都能操作，进度自动保存在浏览器里。
+
+| 目录 | 内容 |
+| --- | --- |
+| `crates/rsdoku-core` | 棋盘、求解器、出题器和游戏状态 |
+| `crates/rsdoku-wasm` | 核心库的 JavaScript 绑定 |
+| `web` | 网页版，使用 TypeScript |
+
+## 核心库
 
 `rsdoku-core` 没有运行时依赖，也不做任何 IO，提供：
 
 - 出题器：每道题都有且只有一个解，同一个种子在任何平台上都得到同一道题
 - 求解器：也可以统计解的个数
-- 游戏状态：支持笔记、撤销和重做
+- 游戏状态：支持笔记、撤销、重做，可以保存为文本
 
 ```rust
 use rsdoku_core::{Difficulty, Game, Puzzle};
@@ -22,11 +32,21 @@ println!("{}", game.board());
 
 ## 开发
 
+网页版需要 Node.js 22.12 以上、[wasm-pack](https://github.com/wasm-bindgen/wasm-pack) 和 Rust 的 `wasm32-unknown-unknown` 编译目标。
+
 ```sh
-cargo test
-cargo clippy --all-targets
-cargo build -p rsdoku-core --target wasm32-unknown-unknown
+cargo test                 # Rust 测试
+cd web
+npm install
+npm run dev                # 本地试玩
+npm run build && npm test  # 生产构建和绑定测试
 ```
+
+`npm run dev` 只在启动时编译一次 Rust 代码，改动后要运行 `npm run wasm`。
+
+## 部署
+
+推送到 `main` 后，CI 通过就会自动发布到 GitHub Pages。新仓库要先把 Settings > Pages > Source 设为 “GitHub Actions”。
 
 ## 致谢
 

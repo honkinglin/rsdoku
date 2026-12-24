@@ -31,7 +31,7 @@ mod solver;
 
 pub use board::{Board, ParseBoardError};
 pub use digit::{Digit, DigitSet};
-pub use game::{Game, MoveError};
+pub use game::{Game, LoadError, MoveError};
 pub use generator::{Difficulty, Puzzle};
 pub use position::Position;
 pub use solver::{count_solutions, has_unique_solution, solve};

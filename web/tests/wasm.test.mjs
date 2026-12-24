@@ -1,0 +1,56 @@
+// Checks the built WebAssembly module through its JavaScript interface.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { Difficulty, Game, MoveResult, initSync } from "../wasm/rsdoku_wasm.js";
+
+initSync({
+  module: readFileSync(new URL("../wasm/rsdoku_wasm_bg.wasm", import.meta.url)),
+});
+
+const firstEmpty = (game) => game.digits().indexOf(0);
+
+test("difficulties set the number of clues", () => {
+  for (const [difficulty, clues] of [
+    [Difficulty.Easy, 40],
+    [Difficulty.Normal, 34],
+    [Difficulty.Hard, 28],
+  ]) {
+    const digits = Game.generate(1n, difficulty).digits();
+    assert.equal(digits.length, 81);
+    assert.equal(digits.filter(Boolean).length, clues);
+  }
+});
+
+test("seeds use all 64 bits and are reproducible", () => {
+  const save = (seed) => Game.generate(seed, Difficulty.Easy).save();
+  assert.equal(save(2n ** 64n - 1n), save(2n ** 64n - 1n));
+  assert.notEqual(save(1n), save(1n + 2n ** 32n));
+});
+
+test("moves report why they were rejected", () => {
+  const game = Game.generate(1n, Difficulty.Easy);
+  const empty = firstEmpty(game);
+  const given = game.digits().findIndex(Boolean);
+  assert.equal(game.isGiven(given), true);
+  assert.equal(game.place(given, 1), MoveResult.GivenCell);
+  assert.equal(game.place(empty, 1), MoveResult.Ok);
+  assert.equal(game.toggleNote(empty, 2), MoveResult.FilledCell);
+  assert.throws(() => game.place(81, 1));
+  assert.throws(() => game.place(empty, 0));
+});
+
+test("notes, undo and saves survive a round trip", () => {
+  const game = Game.generate(1n, Difficulty.Easy);
+  const empty = firstEmpty(game);
+  game.toggleNote(empty, 1);
+  game.toggleNote(empty, 9);
+  assert.equal(game.notes()[empty], 0b1_0000_0001);
+
+  const loaded = Game.load(game.save());
+  assert.equal(loaded.notes()[empty], 0b1_0000_0001);
+  assert.equal(loaded.undo(), empty);
+  assert.equal(loaded.notes()[empty], 1);
+  assert.equal(loaded.canRedo(), true);
+  assert.throws(() => Game.load("nonsense"));
+});

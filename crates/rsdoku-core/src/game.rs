@@ -50,6 +50,50 @@ impl fmt::Display for MoveError {
 
 impl Error for MoveError {}
 
+/// Identifies the save format. Change it if old saves can no longer be read.
+const SAVE_VERSION: &str = "rsdoku1";
+
+/// Why a saved game could not be restored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoadError {
+    /// The text is not a save, or comes from an incompatible version.
+    UnknownVersion,
+    /// The save is damaged.
+    Corrupt,
+}
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::UnknownVersion => "not a saved game this version can read",
+            Self::Corrupt => "saved game is damaged",
+        })
+    }
+}
+
+impl Error for LoadError {}
+
+/// Parses `<index>=<digit>` or `<index>?<notes>`.
+fn parse_change(text: &str) -> Option<(Position, Cell)> {
+    let parse_digit = |c: char| Digit::new(u8::try_from(c.to_digit(10)?).ok()?);
+    let (index, cell) = if let Some((index, digit)) = text.split_once('=') {
+        let mut chars = digit.chars();
+        let digit = parse_digit(chars.next()?)?;
+        if chars.next().is_some() {
+            return None;
+        }
+        let notes = DigitSet::EMPTY;
+        let digit = Some(digit);
+        (index, Cell { digit, notes })
+    } else {
+        let (index, notes) = text.split_once('?')?;
+        let notes = notes.chars().map(parse_digit).collect::<Option<_>>()?;
+        (index, Cell { digit: None, notes })
+    };
+    Some((Position::from_index(index.parse().ok()?)?, cell))
+}
+
 impl Game {
     /// Starts a game from the given clues.
     ///
@@ -134,6 +178,58 @@ impl Game {
         self.write(change.pos, change.after);
         self.undo.push(change);
         Some(change.pos)
+    }
+
+    /// Whether [`undo`](Self::undo) would do anything.
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    /// Whether [`redo`](Self::redo) would do anything.
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// Serializes the game, including its undo and redo history, to a short
+    /// line of ASCII text that [`load`](Self::load) accepts.
+    pub fn save(&self) -> String {
+        // The clues and every change since are enough to rebuild the rest, so
+        // a save cannot contradict itself.
+        let mut text = format!("{SAVE_VERSION} {} {}", self.givens, self.redo.len());
+        for change in self.undo.iter().chain(self.redo.iter().rev()) {
+            let index = change.pos.index();
+            match change.after.digit {
+                Some(digit) => text.push_str(&format!(" {index}={digit}")),
+                None => {
+                    text.push_str(&format!(" {index}?"));
+                    text.extend(change.after.notes.iter().map(|d| d.to_string()));
+                }
+            }
+        }
+        text
+    }
+
+    /// Restores a game written by [`save`](Self::save).
+    pub fn load(text: &str) -> Result<Self, LoadError> {
+        let mut parts = text.split_ascii_whitespace();
+        if parts.next() != Some(SAVE_VERSION) {
+            return Err(LoadError::UnknownVersion);
+        }
+        let givens = parts.next().and_then(|part| part.parse().ok());
+        let undone = parts.next().and_then(|part| part.parse::<usize>().ok());
+        let (Some(givens), Some(undone)) = (givens, undone) else {
+            return Err(LoadError::Corrupt);
+        };
+
+        let mut game = Self::new(givens);
+        for part in parts {
+            let (pos, cell) = parse_change(part).ok_or(LoadError::Corrupt)?;
+            game.apply(pos, cell).map_err(|_| LoadError::Corrupt)?;
+        }
+        for _ in 0..undone {
+            game.undo().ok_or(LoadError::Corrupt)?;
+        }
+        Ok(game)
     }
 
     const fn cell(&self, pos: Position) -> Cell {

@@ -1,0 +1,24 @@
+{
+  "name": "rsdoku-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "wasm": "wasm-pack build ../crates/rsdoku-wasm --target web --no-pack --out-dir ../../web/wasm -- --locked",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1"
+  }
+}

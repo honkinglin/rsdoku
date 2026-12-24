@@ -2,13 +2,28 @@
 
 [简体中文](README.zh-CN.md)
 
-Sudoku in Rust, playable in the browser through WebAssembly. A terminal version
-is planned.
+Sudoku in Rust, running in the browser through WebAssembly, with hints that
+explain their reasoning.
 
-The web game has three difficulties, pencil marks, undo and redo, and marks
-conflicting digits. Its hints explain why a digit goes where it does.
-There is a daily puzzle, and any puzzle can be shared as a link. It works with a keyboard or by touch, and saves your
-progress in the browser. Its interface is in Chinese.
+**[Play it online](https://honkinglin.github.io/rsdoku/)** (the interface is in
+Chinese)
+
+<p>
+  <img src="docs/hint.png" width="560" alt="A hint explains an X-wing and marks it on the board">
+  <img src="docs/mobile.png" width="215" alt="The game on a phone">
+</p>
+
+- **Hints that teach.** Each one names the technique, explains it step by step
+  and marks it on the board.
+- **No guessing.** Every puzzle has one solution that logic alone can reach, and
+  difficulty depends on the techniques it takes.
+- **Daily puzzle and links.** Everyone gets the same puzzle each day, and any
+  puzzle can be shared as a link.
+- **Pick up where you left off.** Every move is saved in the browser, along with
+  the undo history.
+- **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+
+A terminal version is planned.
 
 | Directory | Contents |
 | --- | --- |

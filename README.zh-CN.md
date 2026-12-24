@@ -4,7 +4,7 @@
 
 用 Rust 写的数独，可以在浏览器（通过 WebAssembly）和终端里玩，提示会讲清楚每一步的理由。
 
-**[在线试玩](https://honkinglin.github.io/rsdoku/)**
+**[在线试玩](https://honkinglin.github.io/rsdoku/)** 或 **[下载终端版](https://github.com/honkinglin/rsdoku/releases/latest)**
 
 <p>
   <img src="docs/hint.png" width="68%" alt="提示讲解 X-Wing，并在棋盘上标出来">
@@ -20,7 +20,14 @@
 
 ## 终端版
 
-需要 Rust 1.88 以上：
+到[最新版本](https://github.com/honkinglin/rsdoku/releases/latest)下载对应系统的文件，解压后在终端里运行 `rsdoku`。提供 macOS、Linux 和 Windows 版。
+
+程序没有签名，第一次打开时可能会被系统拦截：
+
+- macOS：在解压出的文件夹里运行 `xattr -d com.apple.quarantine rsdoku`
+- Windows：点“更多信息”，再点“仍要运行”
+
+也可以用 Rust 1.88 以上安装：
 
 ```sh
 cargo install --git https://github.com/honkinglin/rsdoku rsdoku-cli

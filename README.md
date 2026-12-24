@@ -5,8 +5,9 @@
 Sudoku in Rust, for the browser (through WebAssembly) and the terminal, with
 hints that explain their reasoning.
 
-**[Play it online](https://honkinglin.github.io/rsdoku/)** (the interface is in
-Chinese)
+**[Play it online](https://honkinglin.github.io/rsdoku/)** or
+**[download the terminal version](https://github.com/honkinglin/rsdoku/releases/latest)**
+(the interface is in Chinese)
 
 <p>
   <img src="docs/hint.png" width="68%" alt="A hint explains an X-wing and marks it on the board">
@@ -27,7 +28,13 @@ Chinese)
 
 ## In the terminal
 
-With Rust 1.88 or later:
+Download the file for your system from the
+[latest release](https://github.com/honkinglin/rsdoku/releases/latest), unpack it
+and run `rsdoku` in a terminal. There are builds for macOS, Linux and Windows.
+They are not signed, so macOS and Windows may refuse to open them at first; the
+release notes say what to do.
+
+Or install it with Rust 1.88 or later:
 
 ```sh
 cargo install --git https://github.com/honkinglin/rsdoku rsdoku-cli

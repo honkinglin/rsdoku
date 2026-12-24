@@ -1,7 +1,8 @@
 import "@fontsource/atkinson-hyperlegible/latin-700.css";
 import "@fontsource/patrick-hand/latin-400.css";
 import "./style.css";
-import init, { Difficulty, Game, MoveResult } from "../wasm/rsdoku_wasm.js";
+import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
+import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { type Session, restore, store } from "./storage";
 
 const LEVELS: Record<Difficulty, string> = {
@@ -25,11 +26,18 @@ const status = element("status");
 const notesButton = element<HTMLButtonElement>("notes");
 const undoButton = element<HTMLButtonElement>("undo");
 const redoButton = element<HTMLButtonElement>("redo");
+const hintButton = element<HTMLButtonElement>("hint");
+const hintPanel = element("hint-panel");
+const hintNext = element<HTMLButtonElement>("hint-next");
 const dialog = element<HTMLDialogElement>("new-dialog");
 
 let session: Session;
 let selected = CENTER;
 let notesMode = false;
+/** The steps being explained and which one is showing. */
+let hint: { steps: HintStep[]; index: number } | null = null;
+/** Wrong digits pointed out when a hint was asked for. */
+let mistakes = new Set<number>();
 
 const cells = buildBoard();
 const digitKeys = buildKeypad();
@@ -66,6 +74,7 @@ function buildKeypad(): HTMLButtonElement[] {
 
 function select(index: number) {
   selected = index;
+  hint = null;
   status.textContent = "";
   render();
   cells[index]?.focus({ preventScroll: true });
@@ -111,9 +120,51 @@ function start(difficulty: Difficulty) {
   gameChanged();
 }
 
+function showHint() {
+  const { game } = session;
+  if (game.isSolved()) return;
+  hint = null;
+  mistakes = new Set(game.mistakes());
+  if (mistakes.size > 0) {
+    status.textContent = `有 ${mistakes.size} 个数字填错了，先改正红圈里的`;
+  } else {
+    const steps = game.hint();
+    if (steps.length > 0) {
+      hint = { steps, index: 0 };
+      status.textContent = "";
+    } else {
+      status.textContent = "这道题的下一步太难，提示讲不了";
+    }
+  }
+  render();
+  if (hint) hintNext.focus({ preventScroll: true });
+}
+
+/** Shows the next step of the hint, or fills in the digit after the last. */
+function advanceHint() {
+  if (!hint) return;
+  const step = hint.steps[hint.index];
+  if (hint.index < hint.steps.length - 1) {
+    hint.index += 1;
+    render();
+    return;
+  }
+  const cell = step?.cells[0];
+  const [digit] = digitsIn(step?.digits ?? 0);
+  if (cell === undefined || digit === undefined) return;
+  select(cell);
+  finishMove(session.game.place(cell, digit));
+}
+
+function closeHint() {
+  if (hint) select(selected);
+}
+
 /** Saves and redraws after any change to the game. */
 function gameChanged() {
   const { game } = session;
+  hint = null;
+  mistakes = new Set();
   const saved = store(session);
   if (game.isSolved()) status.textContent = "全对！这局完成了";
   else if (!saved) status.textContent = "浏览器不允许保存，刷新后进度会丢失";
@@ -126,24 +177,29 @@ function render() {
   const digits = game.digits();
   const notes = game.notes();
   const conflicts = new Set(game.conflicts());
+  const step = hint?.steps[hint.index];
   const solved = game.isSolved();
   const current = digits[selected];
 
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
-    const marks = DIGITS.filter((d) => (notes[index] ?? 0) & (1 << (d - 1)));
+    const marks = digitsIn(notes[index] ?? 0);
     const given = game.isGiven(index);
     const isSelected = index === selected;
+    const circled = conflicts.has(index) || mistakes.has(index);
 
     cell.classList.toggle("given", given);
     cell.classList.toggle("same", digit !== 0 && digit === current);
-    cell.classList.toggle("conflict", conflicts.has(index));
+    cell.classList.toggle("conflict", circled);
+    cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
+    cell.classList.toggle("pattern", !!step && step.cells.includes(index));
     cell.setAttribute("aria-selected", String(isSelected));
     cell.tabIndex = isSelected ? 0 : -1;
-    cell.setAttribute("aria-label", describe(index, digit, marks, given, conflicts.has(index)));
+    cell.setAttribute("aria-label", describe(index, digit, marks, given, circled));
 
     if (digit !== 0) cell.textContent = String(digit);
-    else cell.replaceChildren(...marks.map(noteElement));
+    else if (step) cell.replaceChildren(...hintNotes(step, index));
+    else cell.replaceChildren(...marks.map((mark) => noteElement(mark)));
   });
 
   digitKeys.forEach((key, i) => {
@@ -151,6 +207,8 @@ function render() {
     key.classList.toggle("done", used >= 9);
   });
 
+  renderHintPanel();
+  hintButton.disabled = solved;
   keypad.classList.toggle("noting", notesMode);
   notesButton.setAttribute("aria-pressed", String(notesMode));
   undoButton.disabled = !game.canUndo();
@@ -159,8 +217,30 @@ function render() {
   document.body.classList.toggle("solved", solved);
 }
 
-function noteElement(digit: number): HTMLElement {
-  const note = document.createElement("span");
+function renderHintPanel() {
+  const step = hint?.steps[hint.index];
+  hintPanel.hidden = !step;
+  document.body.classList.toggle("hinting", !!step);
+  if (!hint || !step) return;
+
+  const { steps, index } = hint;
+  const isLast = index === steps.length - 1;
+  element("hint-name").textContent = nameTechnique(step);
+  element("hint-count").textContent =
+    steps.length > 1 ? `第 ${index + 1}/${steps.length} 步` : "";
+  element("hint-text").textContent = explain(step, index === 0);
+  hintNext.textContent = isLast ? `填上 ${digitsIn(step.digits).join("")}` : "下一步";
+}
+
+/** The candidates a hint step is about, with those it rules out struck off. */
+function hintNotes(step: HintStep, index: number): HTMLElement[] {
+  const pattern = digitsIn(step.pattern[index] ?? 0).map((digit) => noteElement(digit));
+  const removed = digitsIn(step.removed[index] ?? 0).map((digit) => noteElement(digit, "removed"));
+  return [...pattern, ...removed];
+}
+
+function noteElement(digit: number, kind = "kept"): HTMLElement {
+  const note = document.createElement(kind === "removed" ? "s" : "span");
   note.className = "note";
   note.textContent = String(digit);
   note.style.gridArea = `${Math.ceil(digit / 3)} / ${((digit - 1) % 3) + 1}`;
@@ -174,7 +254,7 @@ function describe(
   given: boolean,
   conflict: boolean,
 ): string {
-  const parts = [`第${Math.floor(index / 9) + 1}行第${(index % 9) + 1}列`];
+  const parts = [nameCell(index)];
   if (digit !== 0) parts.push(String(digit));
   else if (marks.length > 0) parts.push(`笔记 ${marks.join(" ")}`);
   else parts.push("空");
@@ -209,6 +289,10 @@ function onKeyDown(event: KeyboardEvent) {
     erase();
   } else if (key === "n") {
     toggleNotesMode();
+  } else if (key === "h") {
+    showHint();
+  } else if (key === "escape" && hint) {
+    closeHint();
   } else {
     return;
   }
@@ -228,6 +312,9 @@ async function main() {
 
   document.addEventListener("keydown", onKeyDown);
   notesButton.addEventListener("click", toggleNotesMode);
+  hintButton.addEventListener("click", showHint);
+  hintNext.addEventListener("click", advanceHint);
+  element("hint-close").addEventListener("click", closeHint);
   undoButton.addEventListener("click", () => travel("undo"));
   redoButton.addEventListener("click", () => travel("redo"));
   element("new").addEventListener("click", () => {

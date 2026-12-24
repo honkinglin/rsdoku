@@ -84,6 +84,21 @@ fn rule_breaking_digits_are_accepted_and_reported() {
 }
 
 #[test]
+fn mistakes_are_digits_that_differ_from_the_solution() {
+    let puzzle = Puzzle::generate(7, Difficulty::Easy);
+    let mut game = Game::new(*puzzle.givens());
+    let mut empty = Position::all().filter(|&pos| puzzle.givens().get(pos).is_none());
+    let (right, wrong) = (empty.next().unwrap(), empty.next().unwrap());
+    let answer = |pos| puzzle.solution().get(pos).unwrap();
+
+    game.place(right, answer(right)).unwrap();
+    assert_eq!(game.mistakes(), []);
+    game.place(wrong, digit(answer(wrong).get() % 9 + 1))
+        .unwrap();
+    assert_eq!(game.mistakes(), [wrong]);
+}
+
+#[test]
 fn filling_in_the_solution_wins() {
     let puzzle = Puzzle::generate(7, Difficulty::Hard);
     let mut game = Game::new(*puzzle.givens());

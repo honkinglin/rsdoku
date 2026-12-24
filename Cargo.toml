@@ -13,3 +13,7 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Generating puzzles is slow without optimization, which matters in tests.
+[profile.dev]
+opt-level = 1

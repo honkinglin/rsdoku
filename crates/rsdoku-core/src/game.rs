@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::{Board, Digit, DigitSet, Position};
+use crate::{Board, Digit, DigitSet, Position, solve};
 
 /// A game in progress: the board, pencil marks and undo history.
 ///
@@ -128,6 +128,20 @@ impl Game {
     /// Whether the board is completely and correctly filled.
     pub fn is_solved(&self) -> bool {
         self.board.is_solved()
+    }
+
+    /// The cells filled in with a digit that differs from the solution. Empty
+    /// if the clues have no solution.
+    pub fn mistakes(&self) -> Vec<Position> {
+        let Some(solution) = solve(&self.givens) else {
+            return Vec::new();
+        };
+        let wrong = |&(pos, digit): &(Position, Digit)| solution.get(pos) != Some(digit);
+        self.board
+            .filled()
+            .filter(wrong)
+            .map(|(pos, _)| pos)
+            .collect()
     }
 
     /// Writes a digit, replacing any digit or notes in the cell.

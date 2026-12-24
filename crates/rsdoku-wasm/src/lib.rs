@@ -4,10 +4,10 @@
 //! Cells are row-major indices in `0..81`. An empty cell is digit 0.
 
 use rsdoku_core as core;
-use rsdoku_core::{Digit, Position};
+use rsdoku_core::{Digit, DigitSet, Position, Unit};
 use wasm_bindgen::prelude::*;
 
-/// How many clues a new puzzle starts with.
+/// How hard a new puzzle is.
 #[wasm_bindgen]
 #[derive(Clone, Copy)]
 pub enum Difficulty {
@@ -34,6 +34,92 @@ pub enum MoveResult {
     GivenCell,
     /// Rejected: notes can only be made in empty cells.
     FilledCell,
+}
+
+/// A way of reasoning about the board, from easiest to hardest.
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum Technique {
+    HiddenSingle,
+    NakedSingle,
+    LockedCandidates,
+    NakedPair,
+    HiddenPair,
+    NakedTriple,
+    HiddenTriple,
+    XWing,
+}
+
+impl From<core::Technique> for Technique {
+    fn from(technique: core::Technique) -> Self {
+        match technique {
+            core::Technique::HiddenSingle => Self::HiddenSingle,
+            core::Technique::NakedSingle => Self::NakedSingle,
+            core::Technique::LockedCandidates => Self::LockedCandidates,
+            core::Technique::NakedPair => Self::NakedPair,
+            core::Technique::HiddenPair => Self::HiddenPair,
+            core::Technique::NakedTriple => Self::NakedTriple,
+            core::Technique::HiddenTriple => Self::HiddenTriple,
+            core::Technique::XWing => Self::XWing,
+        }
+    }
+}
+
+/// One step of a hint. Singles place their only digit in their only cell; other
+/// techniques rule out candidates.
+#[wasm_bindgen(getter_with_clone)]
+pub struct HintStep {
+    #[wasm_bindgen(readonly)]
+    pub technique: Technique,
+    /// Where the pattern is, as `0..9` for rows, `9..18` for columns and
+    /// `18..27` for boxes. The order is described on `Step::units` in the core.
+    #[wasm_bindgen(readonly)]
+    pub units: Vec<u8>,
+    /// The cells that form the pattern.
+    #[wasm_bindgen(readonly)]
+    pub cells: Vec<u8>,
+    /// For each cell on the board, the digits of the pattern it can hold, in
+    /// the same format as `Game.notes()`. Zero outside the pattern.
+    #[wasm_bindgen(readonly)]
+    pub pattern: Vec<u16>,
+    /// The digits that form the pattern, in the same format as `Game.notes()`.
+    #[wasm_bindgen(readonly)]
+    pub digits: u16,
+    /// For each cell on the board, the digits this step rules out, in the same
+    /// format as `Game.notes()`.
+    #[wasm_bindgen(readonly)]
+    pub removed: Vec<u16>,
+}
+
+impl HintStep {
+    /// `candidates` are the possible digits before this step for each cell, and
+    /// are updated to those after it.
+    fn new(step: core::Step, candidates: &mut [DigitSet]) -> Self {
+        let mut pattern = vec![0; 81];
+        for pos in &step.cells {
+            let digits = candidates[pos.index()].intersection(step.digits);
+            pattern[pos.index()] = bits(digits);
+        }
+        let mut removed = vec![0; 81];
+        for (pos, digits) in step.removed {
+            removed[pos.index()] = bits(digits);
+            let left = candidates[pos.index()].intersection(digits.complement());
+            candidates[pos.index()] = left;
+        }
+        let unit_index = |unit| match unit {
+            Unit::Row(index) => index as u8,
+            Unit::Col(index) => 9 + index as u8,
+            Unit::Box(index) => 18 + index as u8,
+        };
+        Self {
+            technique: step.technique.into(),
+            units: step.units.into_iter().map(unit_index).collect(),
+            cells: indices(step.cells),
+            pattern,
+            digits: bits(step.digits),
+            removed,
+        }
+    }
 }
 
 /// A game in progress.
@@ -67,18 +153,31 @@ impl Game {
 
     /// The notes in each cell, with bit `d - 1` set for digit `d`.
     pub fn notes(&self) -> Vec<u16> {
-        Position::all()
-            .map(|pos| {
-                let digits = self.0.notes(pos).iter();
-                digits.fold(0, |bits, digit| bits | 1 << (digit.get() - 1))
-            })
-            .collect()
+        Position::all().map(|pos| bits(self.0.notes(pos))).collect()
     }
 
     /// The cells whose digit is repeated in their row, column or box.
     pub fn conflicts(&self) -> Vec<u8> {
-        let conflicts = self.0.board().conflicts();
-        conflicts.map(|pos| pos.index() as u8).collect()
+        indices(self.0.board().conflicts())
+    }
+
+    /// The cells filled in with a digit that differs from the solution.
+    pub fn mistakes(&self) -> Vec<u8> {
+        indices(self.0.mistakes())
+    }
+
+    /// The reasoning that leads to one more digit, assuming there are no
+    /// mistakes. The last step places the digit. Empty if the board is full or
+    /// needs harder reasoning than the hints cover.
+    pub fn hint(&self) -> Vec<HintStep> {
+        let steps = core::next_placement(self.0.board()).unwrap_or_default();
+        let mut candidates: Vec<_> = Position::all()
+            .map(|pos| self.0.board().candidates(pos))
+            .collect();
+        steps
+            .into_iter()
+            .map(|step| HintStep::new(step, &mut candidates))
+            .collect()
     }
 
     #[wasm_bindgen(js_name = isGiven)]
@@ -134,6 +233,15 @@ impl From<Result<(), core::MoveError>> for MoveResult {
             Err(_) => Self::GivenCell,
         }
     }
+}
+
+/// Sets bit `d - 1` for each digit `d`.
+fn bits(digits: DigitSet) -> u16 {
+    digits.iter().fold(0, |bits, d| bits | 1 << (d.get() - 1))
+}
+
+fn indices(cells: impl IntoIterator<Item = Position>) -> Vec<u8> {
+    cells.into_iter().map(|pos| pos.index() as u8).collect()
 }
 
 fn position(cell: usize) -> Result<Position, JsError> {

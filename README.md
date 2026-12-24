@@ -6,7 +6,7 @@ Sudoku in Rust, playable in the browser through WebAssembly. A terminal version
 is planned.
 
 The web game has three difficulties, pencil marks, undo and redo, and marks
-conflicting digits. It works with a keyboard or by touch, and saves your
+conflicting digits. Its hints explain why a digit goes where it does. It works with a keyboard or by touch, and saves your
 progress in the browser. Its interface is in Chinese.
 
 | Directory | Contents |
@@ -22,6 +22,8 @@ progress in the browser. Its interface is in Chinese.
 - a puzzle generator whose puzzles always have exactly one solution, and which
   gives the same puzzle for the same seed on every platform
 - a solver that can also count solutions
+- a second solver that reasons like a person, used to grade puzzles and explain
+  hints
 - game state with pencil marks, undo, redo and saving to text
 
 ```rust
@@ -32,7 +34,14 @@ let game = Game::new(*puzzle.givens());
 println!("{}", game.board());
 ```
 
-Difficulty currently only sets the number of clues (40, 34 or 28).
+Difficulty depends on the reasoning a puzzle takes, and no puzzle needs
+guessing:
+
+| Difficulty | Clues | Hardest technique needed |
+| --- | --- | --- |
+| Easy | 40 | Hidden single |
+| Normal | 32 | Naked single |
+| Hard | 28 | Locked candidates, pairs, triples or X-wing |
 
 ## Development
 

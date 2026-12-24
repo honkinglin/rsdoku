@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { Difficulty, Game, MoveResult, initSync } from "../wasm/rsdoku_wasm.js";
+import { Difficulty, Game, MoveResult, Technique, initSync } from "../wasm/rsdoku_wasm.js";
 
 initSync({
   module: readFileSync(new URL("../wasm/rsdoku_wasm_bg.wasm", import.meta.url)),
@@ -13,7 +13,7 @@ const firstEmpty = (game) => game.digits().indexOf(0);
 test("difficulties set the number of clues", () => {
   for (const [difficulty, clues] of [
     [Difficulty.Easy, 40],
-    [Difficulty.Normal, 34],
+    [Difficulty.Normal, 32],
     [Difficulty.Hard, 28],
   ]) {
     const digits = Game.generate(1n, difficulty).digits();
@@ -53,4 +53,32 @@ test("notes, undo and saves survive a round trip", () => {
   assert.equal(loaded.notes()[empty], 1);
   assert.equal(loaded.canRedo(), true);
   assert.throws(() => Game.load("nonsense"));
+});
+
+test("following hints solves a hard puzzle", () => {
+  const game = Game.generate(1n, Difficulty.Hard);
+  let eliminations = 0;
+  while (!game.isSolved()) {
+    const steps = game.hint();
+    const last = steps.pop();
+    for (const step of steps) {
+      assert.ok(step.technique > Technique.NakedSingle);
+      assert.ok(step.removed.some(Boolean));
+      eliminations += 1;
+    }
+    const digit = Math.log2(last.digits) + 1;
+    assert.equal(game.place(last.cells[0], digit), MoveResult.Ok);
+    assert.deepEqual([...game.mistakes()], []);
+  }
+  assert.ok(eliminations > 0);
+  assert.equal(game.hint().length, 0);
+});
+
+test("mistakes are reported", () => {
+  const game = Game.generate(1n, Difficulty.Easy);
+  const [step] = game.hint();
+  const cell = step.cells[0];
+  const wrong = ((Math.log2(step.digits) + 1) % 9) + 1;
+  game.place(cell, wrong);
+  assert.deepEqual([...game.mistakes()], [cell]);
 });

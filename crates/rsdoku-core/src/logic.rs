@@ -1,0 +1,456 @@
+//! Solving the way people do: one explainable step at a time.
+
+use crate::{Board, Digit, DigitSet, Position};
+
+/// A way of reasoning about the board, from easiest to hardest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Technique {
+    /// A digit has only one possible cell in a unit.
+    HiddenSingle,
+    /// A cell has only one possible digit.
+    NakedSingle,
+    /// All places for a digit in one unit also lie in a second unit, so the
+    /// digit can be removed from the rest of the second.
+    LockedCandidates,
+    /// Two cells of a unit share the same two possible digits, so no other
+    /// cell of the unit can hold them.
+    NakedPair,
+    /// Two digits fit only in the same two cells of a unit, so those cells
+    /// can hold nothing else.
+    HiddenPair,
+    /// Like [`NakedPair`](Self::NakedPair), with three cells and digits.
+    NakedTriple,
+    /// Like [`HiddenPair`](Self::HiddenPair), with three cells and digits.
+    HiddenTriple,
+    /// In two rows a digit fits only in the same two columns, so it can be
+    /// removed from the rest of those columns; or the same with rows and
+    /// columns swapped.
+    XWing,
+}
+
+impl Technique {
+    /// All techniques, easiest first.
+    pub const ALL: [Self; 8] = [
+        Self::HiddenSingle,
+        Self::NakedSingle,
+        Self::LockedCandidates,
+        Self::NakedPair,
+        Self::HiddenPair,
+        Self::NakedTriple,
+        Self::HiddenTriple,
+        Self::XWing,
+    ];
+}
+
+/// A row, column or box, each numbered from zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Unit {
+    /// A row, from the top.
+    Row(usize),
+    /// A column, from the left.
+    Col(usize),
+    /// A 3×3 box, left to right, then top to bottom.
+    Box(usize),
+}
+
+impl Unit {
+    /// All 27 units: rows, then columns, then boxes.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let rows = (0..9).map(Self::Row);
+        rows.chain((0..9).map(Self::Col))
+            .chain((0..9).map(Self::Box))
+    }
+
+    /// Whether `pos` lies in this unit.
+    pub const fn contains(self, pos: Position) -> bool {
+        match self {
+            Self::Row(row) => pos.row() == row,
+            Self::Col(col) => pos.col() == col,
+            Self::Box(index) => pos.box_index() == index,
+        }
+    }
+
+    /// The nine cells of this unit, in row-major order.
+    pub fn cells(self) -> impl Iterator<Item = Position> {
+        (0..9).filter_map(move |i| match self {
+            Self::Row(row) => Position::new(row, i),
+            Self::Col(col) => Position::new(i, col),
+            Self::Box(index) => Position::new(index / 3 * 3 + i / 3, index % 3 * 3 + i % 3),
+        })
+    }
+}
+
+/// One step of reasoning.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// The reasoning used.
+    pub technique: Technique,
+    /// Where the pattern is. Empty for a naked single. For locked candidates,
+    /// the unit the digit is confined to, then the unit it is removed from.
+    /// For an X-wing, the two lines the digit is confined to, then the two
+    /// lines it is removed from.
+    pub units: Vec<Unit>,
+    /// The cells that form the pattern.
+    pub cells: Vec<Position>,
+    /// The digits that form the pattern.
+    pub digits: DigitSet,
+    /// Candidates that the step rules out. Empty for singles, which instead
+    /// show that the only digit belongs in the only cell.
+    pub removed: Vec<(Position, DigitSet)>,
+}
+
+impl Step {
+    /// The digit this step places, if it is a single.
+    pub fn placement(&self) -> Option<(Position, Digit)> {
+        match self.technique {
+            Technique::HiddenSingle | Technique::NakedSingle => {
+                Some((*self.cells.first()?, self.digits.iter().next()?))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether both are the same pattern, regardless of what it rules out.
+    fn same_pattern(&self, other: &Self) -> bool {
+        self.technique == other.technique
+            && self.units == other.units
+            && self.cells == other.cells
+            && self.digits == other.digits
+    }
+}
+
+/// Finds the easiest way to place one more digit, or returns `None` if the
+/// board is full or needs harder reasoning than [`Technique`] covers.
+///
+/// The last step places the digit. Any steps before it rule out candidates,
+/// and every one of them is needed.
+///
+/// The digits on the board are taken to be correct.
+pub fn next_placement(board: &Board) -> Option<Vec<Step>> {
+    let start = Candidates::new(board);
+    let mut state = start.clone();
+    let mut steps = Vec::new();
+    loop {
+        let step = state.easiest_step()?;
+        let done = step.placement().is_some();
+        state.apply(&step);
+        steps.push(step);
+        if done {
+            break;
+        }
+    }
+
+    // Drop the detours, latest first, since later steps build on earlier ones.
+    for index in (0..steps.len() - 1).rev() {
+        let mut shorter = steps.clone();
+        shorter.remove(index);
+        if let Some(replayed) = start.replay(&shorter) {
+            steps = replayed;
+        }
+    }
+    Some(steps)
+}
+
+/// The hardest technique needed to solve the board when always using the
+/// easiest one available. Returns `None` if the board is already full, or
+/// cannot be solved with these techniques.
+///
+/// A board that can be rated has exactly one solution.
+pub fn rate(board: &Board) -> Option<Technique> {
+    let mut state = Candidates::new(board);
+    let mut hardest = None;
+    while !state.board.is_full() {
+        let step = state.easiest_step()?;
+        hardest = hardest.max(Some(step.technique));
+        state.apply(&step);
+    }
+    if state.board.is_solved() {
+        hardest
+    } else {
+        None
+    }
+}
+
+/// A board and the digits still possible in each empty cell.
+#[derive(Clone)]
+struct Candidates {
+    board: Board,
+    cells: [DigitSet; 81],
+}
+
+impl Candidates {
+    fn new(board: &Board) -> Self {
+        let mut cells = [DigitSet::EMPTY; 81];
+        for pos in Position::all().filter(|&pos| board.get(pos).is_none()) {
+            cells[pos.index()] = board.candidates(pos);
+        }
+        Self {
+            board: *board,
+            cells,
+        }
+    }
+
+    const fn get(&self, pos: Position) -> DigitSet {
+        self.cells[pos.index()]
+    }
+
+    fn apply(&mut self, step: &Step) {
+        if let Some((pos, digit)) = step.placement() {
+            self.board.set(pos, Some(digit));
+            self.cells[pos.index()] = DigitSet::EMPTY;
+            for peer in pos.peers() {
+                self.cells[peer.index()].remove(digit);
+            }
+        }
+        for &(pos, digits) in &step.removed {
+            self.cells[pos.index()] = self.get(pos).intersection(digits.complement());
+        }
+    }
+
+    /// Repeats the same patterns from this state, or returns `None` if one of
+    /// them no longer works.
+    fn replay(&self, steps: &[Step]) -> Option<Vec<Step>> {
+        let mut state = self.clone();
+        steps
+            .iter()
+            .map(|step| {
+                let step = state.steps(step.technique).find(|s| s.same_pattern(step))?;
+                state.apply(&step);
+                Some(step)
+            })
+            .collect()
+    }
+
+    fn easiest_step(&self) -> Option<Step> {
+        Technique::ALL
+            .into_iter()
+            .find_map(|technique| self.steps(technique).next())
+    }
+
+    /// Every use of a technique that makes progress.
+    fn steps(&self, technique: Technique) -> Box<dyn Iterator<Item = Step> + '_> {
+        match technique {
+            Technique::HiddenSingle => Box::new(self.hidden_singles()),
+            Technique::NakedSingle => Box::new(self.naked_singles()),
+            Technique::LockedCandidates => Box::new(self.locked_candidates().into_iter()),
+            Technique::NakedPair | Technique::NakedTriple => {
+                Box::new(self.naked_subsets(technique).into_iter())
+            }
+            Technique::HiddenPair | Technique::HiddenTriple => {
+                Box::new(self.hidden_subsets(technique).into_iter())
+            }
+            Technique::XWing => Box::new(self.x_wings().into_iter()),
+        }
+    }
+
+    /// The cells of `unit` that can still hold `digit`.
+    fn places(&self, unit: Unit, digit: Digit) -> Vec<Position> {
+        unit.cells()
+            .filter(|&pos| self.get(pos).contains(digit))
+            .collect()
+    }
+
+    /// The candidates among `digits` in cells of `units` other than `except`.
+    fn removable(
+        &self,
+        units: &[Unit],
+        except: &[Position],
+        digits: DigitSet,
+    ) -> Vec<(Position, DigitSet)> {
+        units
+            .iter()
+            .flat_map(|unit| unit.cells())
+            .filter(|pos| !except.contains(pos))
+            .map(|pos| (pos, self.get(pos).intersection(digits)))
+            .filter(|(_, digits)| !digits.is_empty())
+            .collect()
+    }
+
+    fn hidden_singles(&self) -> impl Iterator<Item = Step> + '_ {
+        // Boxes first: they are the easiest to scan by eye.
+        let boxes = (0..9).map(Unit::Box);
+        let units = boxes.chain(Unit::all().take(18));
+        units
+            .flat_map(|unit| Digit::all().map(move |digit| (unit, digit)))
+            .filter_map(|(unit, digit)| {
+                let cells = self.places(unit, digit);
+                (cells.len() == 1).then(|| Step {
+                    technique: Technique::HiddenSingle,
+                    units: vec![unit],
+                    cells,
+                    digits: DigitSet::from_iter([digit]),
+                    removed: Vec::new(),
+                })
+            })
+    }
+
+    fn naked_singles(&self) -> impl Iterator<Item = Step> + '_ {
+        Position::all()
+            .filter(|&pos| self.get(pos).len() == 1)
+            .map(|pos| Step {
+                technique: Technique::NakedSingle,
+                units: Vec::new(),
+                cells: vec![pos],
+                digits: self.get(pos),
+                removed: Vec::new(),
+            })
+    }
+
+    fn locked_candidates(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for (from, digit) in Unit::all().flat_map(|u| Digit::all().map(move |d| (u, d))) {
+            let cells = self.places(from, digit);
+            if cells.is_empty() {
+                continue;
+            }
+            for to in Unit::all().filter(|&to| to != from) {
+                if !cells.iter().all(|&pos| to.contains(pos)) {
+                    continue;
+                }
+                let digits = DigitSet::from_iter([digit]);
+                let removed = self.removable(&[to], &cells, digits);
+                if !removed.is_empty() {
+                    steps.push(Step {
+                        technique: Technique::LockedCandidates,
+                        units: vec![from, to],
+                        cells: cells.clone(),
+                        digits,
+                        removed,
+                    });
+                }
+            }
+        }
+        steps
+    }
+
+    fn naked_subsets(&self, technique: Technique) -> Vec<Step> {
+        let size = subset_size(technique);
+        let mut steps = Vec::new();
+        for unit in Unit::all() {
+            let open: Vec<_> = unit
+                .cells()
+                .filter(|&pos| (1..=size).contains(&self.get(pos).len()))
+                .collect();
+            for cells in subsets(&open, size) {
+                let digits = cells
+                    .iter()
+                    .fold(DigitSet::EMPTY, |set, &pos| set.union(self.get(pos)));
+                if digits.len() != size {
+                    continue;
+                }
+                let removed = self.removable(&[unit], &cells, digits);
+                if !removed.is_empty() {
+                    steps.push(Step {
+                        technique,
+                        units: vec![unit],
+                        cells,
+                        digits,
+                        removed,
+                    });
+                }
+            }
+        }
+        steps
+    }
+
+    fn hidden_subsets(&self, technique: Technique) -> Vec<Step> {
+        let size = subset_size(technique);
+        let mut steps = Vec::new();
+        for unit in Unit::all() {
+            let open: Vec<_> = Digit::all()
+                .filter(|&digit| (1..=size).contains(&self.places(unit, digit).len()))
+                .collect();
+            for digits in subsets(&open, size) {
+                let digits = DigitSet::from_iter(digits);
+                let cells: Vec<_> = unit
+                    .cells()
+                    .filter(|&pos| !self.get(pos).intersection(digits).is_empty())
+                    .collect();
+                if cells.len() != size {
+                    continue;
+                }
+                let removed: Vec<_> = cells
+                    .iter()
+                    .map(|&pos| (pos, self.get(pos).intersection(digits.complement())))
+                    .filter(|(_, others)| !others.is_empty())
+                    .collect();
+                if !removed.is_empty() {
+                    steps.push(Step {
+                        technique,
+                        units: vec![unit],
+                        cells,
+                        digits,
+                        removed,
+                    });
+                }
+            }
+        }
+        steps
+    }
+
+    fn x_wings(&self) -> Vec<Step> {
+        /// The lines searched, the lines crossing them, and the index of the
+        /// crossing line through a cell.
+        type Direction = (fn(usize) -> Unit, fn(usize) -> Unit, fn(Position) -> usize);
+        let directions: [Direction; 2] = [
+            (Unit::Row, Unit::Col, Position::col),
+            (Unit::Col, Unit::Row, Position::row),
+        ];
+        let mut steps = Vec::new();
+        for ((line, cross, cross_index), digit) in directions
+            .into_iter()
+            .flat_map(|direction| Digit::all().map(move |digit| (direction, digit)))
+        {
+            let pairs: Vec<(usize, Vec<Position>)> = (0..9)
+                .map(|index| (index, self.places(line(index), digit)))
+                .filter(|(_, places)| places.len() == 2)
+                .collect();
+            for pair in subsets(&pairs, 2) {
+                let [(first, a), (second, b)] = pair.as_slice() else {
+                    continue;
+                };
+                if !a
+                    .iter()
+                    .zip(b)
+                    .all(|(&a, &b)| cross_index(a) == cross_index(b))
+                {
+                    continue;
+                }
+                let crossing: Vec<_> = a.iter().map(|&pos| cross(cross_index(pos))).collect();
+                let cells: Vec<_> = a.iter().chain(b).copied().collect();
+                let digits = DigitSet::from_iter([digit]);
+                let removed = self.removable(&crossing, &cells, digits);
+                if !removed.is_empty() {
+                    steps.push(Step {
+                        technique: Technique::XWing,
+                        units: [line(*first), line(*second)]
+                            .into_iter()
+                            .chain(crossing)
+                            .collect(),
+                        cells,
+                        digits,
+                        removed,
+                    });
+                }
+            }
+        }
+        steps
+    }
+}
+
+const fn subset_size(technique: Technique) -> usize {
+    match technique {
+        Technique::NakedTriple | Technique::HiddenTriple => 3,
+        _ => 2,
+    }
+}
+
+/// All ways to pick `size` of at most nine items, keeping their order.
+fn subsets<T: Clone>(items: &[T], size: usize) -> impl Iterator<Item = Vec<T>> {
+    (0u16..1 << items.len())
+        .filter(move |mask| mask.count_ones() as usize == size)
+        .map(|mask| {
+            let picked = items.iter().enumerate().filter(|(i, _)| mask >> i & 1 == 1);
+            picked.map(|(_, item)| item.clone()).collect()
+        })
+}

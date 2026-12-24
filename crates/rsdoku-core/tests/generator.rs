@@ -1,25 +1,33 @@
-use rsdoku_core::{Difficulty, Puzzle, has_unique_solution, solve};
+use rsdoku_core::{Difficulty, Puzzle, has_unique_solution, rate, solve};
+
+fn check_puzzles(difficulty: Difficulty) {
+    for seed in (0..60).chain([u64::MAX]) {
+        let puzzle = Puzzle::generate(seed, difficulty);
+        let givens = puzzle.givens();
+        let context = format!("{difficulty:?} seed {seed}");
+        assert!(has_unique_solution(givens), "{context}");
+        assert_eq!(givens.filled().count(), difficulty.clues(), "{context}");
+        let rating = rate(givens).expect("solvable without guessing");
+        assert!(difficulty.techniques().contains(&rating), "{context}");
+        assert!(puzzle.solution().is_solved(), "{context}");
+        assert_eq!(solve(givens).as_ref(), Some(puzzle.solution()), "{context}");
+    }
+}
+
+// One test per difficulty, so that they run in parallel.
+#[test]
+fn easy_puzzles_are_unique_and_easy() {
+    check_puzzles(Difficulty::Easy);
+}
 
 #[test]
-fn puzzles_have_one_solution_and_the_promised_clue_count() {
-    for difficulty in Difficulty::ALL {
-        for seed in (0..200).chain([u64::MAX]) {
-            let puzzle = Puzzle::generate(seed, difficulty);
-            let context = format!("{difficulty:?} seed {seed}");
-            assert!(has_unique_solution(puzzle.givens()), "{context}");
-            assert_eq!(
-                puzzle.givens().filled().count(),
-                difficulty.clues(),
-                "{context}"
-            );
-            assert!(puzzle.solution().is_solved(), "{context}");
-            assert_eq!(
-                solve(puzzle.givens()).as_ref(),
-                Some(puzzle.solution()),
-                "{context}"
-            );
-        }
-    }
+fn normal_puzzles_are_unique_and_normal() {
+    check_puzzles(Difficulty::Normal);
+}
+
+#[test]
+fn hard_puzzles_are_unique_and_hard() {
+    check_puzzles(Difficulty::Hard);
 }
 
 #[test]
@@ -41,11 +49,11 @@ fn seeds_are_stable_across_releases() {
         ),
         (
             Difficulty::Normal,
-            "..9..716..4..6897.76....2.8.31.8..9.9....1...6...73.2.2.8..6...49...2.8..168.9...",
+            ".95...1.6.......2.1234...5..3...58...128.9.4..8.3...65.....2.177.....5.225....6.9",
         ),
         (
             Difficulty::Hard,
-            "......16..4..6897.76....2.8.31.8....9....1...6...7..2.2....6...49...2.8...68.9...",
+            "..7....6.....7.1......98....845.7..6.7.....536.54...8..........76....345.9.3.58.1",
         ),
     ];
     for (difficulty, givens) in expected {

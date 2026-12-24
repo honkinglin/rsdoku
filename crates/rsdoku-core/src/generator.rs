@@ -1,17 +1,20 @@
+use std::ops::RangeInclusive;
+
 use crate::rng::Rng;
 use crate::solver::{has_unique_solution, random_solution};
-use crate::{Board, Position};
+use crate::{Board, Position, Technique, rate};
 
-/// How many clues a generated puzzle starts with.
+/// How hard a generated puzzle is, by the reasoning it takes to solve.
 ///
-/// Clue count is only a rough proxy for how hard a puzzle is to solve.
+/// No puzzle needs guessing: [`next_placement`](crate::next_placement) can
+/// explain every move.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Difficulty {
-    /// 40 clues.
+    /// Needs only hidden singles. 40 clues.
     Easy,
-    /// 34 clues.
+    /// Also needs naked singles. 32 clues.
     Normal,
-    /// 28 clues.
+    /// Also needs at least one harder technique. 28 clues.
     Hard,
 }
 
@@ -23,8 +26,17 @@ impl Difficulty {
     pub const fn clues(self) -> usize {
         match self {
             Self::Easy => 40,
-            Self::Normal => 34,
+            Self::Normal => 32,
             Self::Hard => 28,
+        }
+    }
+
+    /// The possible [ratings](rate) of puzzles of this difficulty.
+    pub const fn techniques(self) -> RangeInclusive<Technique> {
+        match self {
+            Self::Easy => Technique::HiddenSingle..=Technique::HiddenSingle,
+            Self::Normal => Technique::NakedSingle..=Technique::NakedSingle,
+            Self::Hard => Technique::LockedCandidates..=Technique::XWing,
         }
     }
 }
@@ -41,11 +53,14 @@ impl Puzzle {
     /// puzzle, on every platform.
     pub fn generate(seed: u64, difficulty: Difficulty) -> Self {
         let mut rng = Rng::new(seed);
-        // Digging occasionally gets stuck above the target clue count, in
-        // which case we start over from a fresh solution.
+        // Digging can get stuck above the target clue count, or give a puzzle
+        // of another difficulty. Then start over from a fresh solution.
         loop {
             let solution = random_solution(&mut rng);
-            if let Some(givens) = dig(solution, difficulty.clues(), &mut rng) {
+            let Some(givens) = dig(solution, difficulty.clues(), &mut rng) else {
+                continue;
+            };
+            if rate(&givens).is_some_and(|rating| difficulty.techniques().contains(&rating)) {
                 return Self { givens, solution };
             }
         }

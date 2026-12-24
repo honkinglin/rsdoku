@@ -31,8 +31,17 @@
           <button id="notes" type="button" aria-pressed="false">笔记</button>
           <button id="undo" type="button">撤销</button>
           <button id="redo" type="button">重做</button>
+          <button id="hint" type="button">提示</button>
         </div>
-        <p class="keys">方向键移动，1–9 填数，退格擦除，N 切换笔记，Ctrl/⌘+Z 撤销</p>
+        <section id="hint-panel" aria-labelledby="hint-name" hidden>
+          <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
+          <p id="hint-text" aria-live="polite"></p>
+          <div class="hint-actions">
+            <button id="hint-close" type="button">收起</button>
+            <button id="hint-next" type="button"></button>
+          </div>
+        </section>
+        <p class="keys">方向键移动，1–9 填数，退格擦除，N 切换笔记，H 提示，Ctrl/⌘+Z 撤销</p>
       </div>
     </main>
 

@@ -160,6 +160,19 @@ button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 
+.hinting .cell {
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.hinting .cell.unit {
+  background: #dff0e5;
+}
+
+.hinting .cell.pattern {
+  background: var(--selected);
+}
+
 .cell:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 3px var(--ink);
@@ -176,14 +189,36 @@ button[aria-pressed="true"] {
   pointer-events: none;
 }
 
+
 .cell:has(.note) {
-  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
   place-items: center;
   padding: 4%;
 }
 
 .note {
   font-size: 3.5cqw;
+}
+
+.hinting .note {
+  font-size: 4.2cqw;
+  /* Three rows have to fit in a cell. */
+  line-height: 0.75;
+}
+
+/* Only the stroke is red, so that the digit under it stays readable. */
+s.note {
+  position: relative;
+  color: var(--print);
+  text-decoration: none;
+}
+
+s.note::after {
+  content: "";
+  position: absolute;
+  inset: 45% -45%;
+  border-top: 1.5px solid var(--pen);
+  transform: rotate(-35deg);
 }
 
 #tick {
@@ -264,8 +299,57 @@ button[aria-pressed="true"] {
 
 .tools {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+}
+
+.tools button {
+  padding: 0;
+}
+
+/* The hint takes the place of the keys. */
+.hinting :is(#keypad, .tools, .keys, #status) {
+  display: none;
+}
+
+#hint-panel:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--rule);
+  background: var(--paper);
+}
+
+#hint-panel h2 {
+  font-size: 18px;
+}
+
+#hint-count {
+  margin-left: 4px;
+  color: #40594b;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+#hint-text {
+  /* Room for the longest explanations, so that the buttons stay put. */
+  min-height: 4.5em;
+}
+
+.hint-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 6px;
+}
+
+.hint-actions button {
+  padding: 0;
+  white-space: nowrap;
+}
+
+#hint-next {
+  background: var(--rule);
+  color: #fff;
 }
 
 .keys {
@@ -357,7 +441,7 @@ dialog h2 {
     display: block;
   }
 
-  button:hover:not(:disabled, [aria-pressed="true"]) {
+  button:hover:not(:disabled, [aria-pressed="true"], #hint-next) {
     background: #eaf4ed;
   }
 }

@@ -29,15 +29,15 @@ pub(crate) fn random_solution(rng: &mut Rng) -> Board {
     search.first.expect("empty board is solvable")
 }
 
-/// Backtracking search that fills forced cells first, then branches on a digit
-/// with two possible places, then on the cell with the fewest candidates.
+/// Backtracking search that always branches on the tightest constraint: either
+/// the cell with the fewest candidates, or the digit with the fewest places
+/// left in some row, column or box.
 struct Search<'a> {
     board: Board,
-    rows: [DigitSet; 9],
-    cols: [DigitSet; 9],
-    boxes: [DigitSet; 9],
+    /// Digits already placed in each unit; see [`units`].
+    used: [DigitSet; 27],
     first: Option<Board>,
-    /// When present, digits are tried in random order.
+    /// When present, branches are tried in random order.
     rng: Option<&'a mut Rng>,
 }
 
@@ -46,9 +46,7 @@ impl<'a> Search<'a> {
     fn new(board: &Board, rng: Option<&'a mut Rng>) -> Option<Self> {
         let mut search = Self {
             board: Board::EMPTY,
-            rows: [DigitSet::EMPTY; 9],
-            cols: [DigitSet::EMPTY; 9],
-            boxes: [DigitSet::EMPTY; 9],
+            used: [DigitSet::EMPTY; 27],
             first: None,
             rng,
         };
@@ -62,85 +60,74 @@ impl<'a> Search<'a> {
     }
 
     fn candidates(&self, pos: Position) -> DigitSet {
-        self.rows[pos.row()]
-            .union(self.cols[pos.col()])
-            .union(self.boxes[pos.box_index()])
+        let [row, col, block] = units(pos);
+        self.used[row]
+            .union(self.used[col])
+            .union(self.used[block])
             .complement()
     }
 
     fn place(&mut self, pos: Position, digit: Digit) {
         self.board.set(pos, Some(digit));
-        self.rows[pos.row()].insert(digit);
-        self.cols[pos.col()].insert(digit);
-        self.boxes[pos.box_index()].insert(digit);
+        for unit in units(pos) {
+            self.used[unit].insert(digit);
+        }
     }
 
     fn unplace(&mut self, pos: Position, digit: Digit) {
         self.board.set(pos, None);
-        self.rows[pos.row()].remove(digit);
-        self.cols[pos.col()].remove(digit);
-        self.boxes[pos.box_index()].remove(digit);
-    }
-
-    /// Picks a set of placements of which exactly one must be right, or returns
-    /// `None` if the board is full. No placements means a dead end.
-    fn next_branch(&self) -> Option<Branch> {
-        let mut best: Option<(Position, DigitSet)> = None;
-        // Digits that fit in at least one, two and three empty cells of each
-        // row, column and box.
-        let mut fits = [[DigitSet::EMPTY; 3]; 27];
-
-        for pos in self.empty_cells() {
-            let candidates = self.candidates(pos);
-            if candidates.len() <= 1 {
-                return Some(Branch::on_cell(pos, candidates));
-            }
-            if best.is_none_or(|(_, set)| candidates.len() < set.len()) {
-                best = Some((pos, candidates));
-            }
-            for unit in units(pos) {
-                let [once, twice, thrice] = &mut fits[unit];
-                *thrice = thrice.union(twice.intersection(candidates));
-                *twice = twice.union(once.intersection(candidates));
-                *once = once.union(candidates);
-            }
+        for unit in units(pos) {
+            self.used[unit].remove(digit);
         }
-        let (pos, candidates) = best?;
-
-        let used = self.rows.iter().chain(&self.cols).chain(&self.boxes);
-        let mut two_places = None;
-        for (unit, (used, [once, twice, thrice])) in used.zip(fits).enumerate() {
-            if used.union(once) != DigitSet::ALL {
-                // Some digit has nowhere left to go.
-                return Some(Branch::default());
-            }
-            if let Some(digit) = once.intersection(twice.complement()).iter().next() {
-                return Some(self.branch_on_digit(unit, digit));
-            }
-            if two_places.is_none() {
-                let digit = twice.intersection(thrice.complement()).iter().next();
-                two_places = digit.map(|digit| (unit, digit));
-            }
-        }
-        Some(match two_places {
-            Some((unit, digit)) => self.branch_on_digit(unit, digit),
-            None => Branch::on_cell(pos, candidates),
-        })
-    }
-
-    /// Branches on where `digit` goes within a row, column or box.
-    fn branch_on_digit(&self, unit: usize, digit: Digit) -> Branch {
-        let mut branch = Branch::default();
-        for pos in self.empty_cells() {
-            if units(pos).contains(&unit) && self.candidates(pos).contains(digit) {
-                branch.push(pos, digit);
-            }
-        }
-        branch
     }
 
     fn empty_cells(&self) -> impl Iterator<Item = Position> {
         Position::all().filter(|&pos| self.board.get(pos).is_none())
+    }
+
+    /// The placements to try next, exactly one of which is in any given
+    /// solution. Empty means a dead end; `None` means the board is full.
+    fn next_branch(&self) -> Option<Vec<(Position, Digit)>> {
+        let mut best: Option<(Position, DigitSet)> = None;
+        // How many cells of each unit can still hold each digit.
+        let mut places = [[0u8; 9]; 27];
+        for pos in self.empty_cells() {
+            let candidates = self.candidates(pos);
+            if best.is_none_or(|(_, set)| candidates.len() < set.len()) {
+                best = Some((pos, candidates));
+                if candidates.len() <= 1 {
+                    break;
+                }
+            }
+            for digit in candidates.iter() {
+                for unit in units(pos) {
+                    places[unit][usize::from(digit.get() - 1)] += 1;
+                }
+            }
+        }
+
+        let (pos, candidates) = best?;
+        if candidates.len() > 1 {
+            let tightest = (0..27)
+                .flat_map(|unit| {
+                    let missing = self.used[unit].complement();
+                    missing.iter().map(move |digit| (unit, digit))
+                })
+                .map(|(unit, digit)| (places[unit][usize::from(digit.get() - 1)], unit, digit))
+                .min_by_key(|&(count, ..)| count);
+            if let Some((count, unit, digit)) = tightest {
+                if usize::from(count) < candidates.len() {
+                    return Some(
+                        self.empty_cells()
+                            .filter(|&pos| units(pos).contains(&unit))
+                            .filter(|&pos| self.candidates(pos).contains(digit))
+                            .map(|pos| (pos, digit))
+                            .collect(),
+                    );
+                }
+            }
+        }
+        Some(candidates.iter().map(|digit| (pos, digit)).collect())
     }
 
     /// Returns the number of solutions found, at most `limit`.
@@ -153,11 +140,11 @@ impl<'a> Search<'a> {
             return 1;
         };
         if let Some(rng) = &mut self.rng {
-            rng.shuffle(&mut branch.options[..branch.len]);
+            rng.shuffle(&mut branch);
         }
 
         let mut found = 0;
-        for (pos, digit) in branch.options.into_iter().flatten() {
+        for (pos, digit) in branch {
             self.place(pos, digit);
             found += self.run(limit - found);
             self.unplace(pos, digit);
@@ -166,28 +153,6 @@ impl<'a> Search<'a> {
             }
         }
         found
-    }
-}
-
-/// Alternative placements to try. The first `len` options are filled.
-#[derive(Default)]
-struct Branch {
-    options: [Option<(Position, Digit)>; 9],
-    len: usize,
-}
-
-impl Branch {
-    fn on_cell(pos: Position, candidates: DigitSet) -> Self {
-        let mut branch = Self::default();
-        for digit in candidates.iter() {
-            branch.push(pos, digit);
-        }
-        branch
-    }
-
-    fn push(&mut self, pos: Position, digit: Digit) {
-        self.options[self.len] = Some((pos, digit));
-        self.len += 1;
     }
 }
 

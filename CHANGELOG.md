@@ -4,6 +4,9 @@
 
 - An English interface in the browser and the terminal. It follows the system
   language. To choose, use the button below the keys or `--lang`.
+- A clock and statistics in the browser, with best times and a streak of daily
+  puzzles.
+- The web game works offline after the first visit, and can be installed.
 
 ## 0.1.0
 

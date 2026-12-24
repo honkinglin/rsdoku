@@ -12,7 +12,7 @@ export function today(): string {
 /** The same puzzle for everyone who plays on that date. */
 export function dailyPuzzle(date: string): Session {
   const seed = BigInt(date.replaceAll("-", ""));
-  return { slot: "daily", date, game: Game.generate(seed, Difficulty.Normal) };
+  return { slot: "daily", date, game: Game.generate(seed, Difficulty.Normal), seconds: 0 };
 }
 
 export function nameDate(date: string): string {

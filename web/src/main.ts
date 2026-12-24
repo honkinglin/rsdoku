@@ -8,12 +8,26 @@ import { fillGuide } from "./guide";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { pick, switchLanguage } from "./language";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
-import { type Session, lastSlot, restore, store } from "./storage";
+import { type Category, addWin, currentStreak, formatTime } from "./stats";
+import {
+  type Session,
+  lastSlot,
+  readStats,
+  restore,
+  store,
+  storeStats,
+  storeTime,
+} from "./storage";
 
 const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
   [Difficulty.Easy]: ["简单", "Easy"],
   [Difficulty.Normal]: ["普通", "Normal"],
   [Difficulty.Hard]: ["困难", "Hard"],
+};
+const CATEGORIES: Record<Difficulty, Category> = {
+  [Difficulty.Easy]: "easy",
+  [Difficulty.Normal]: "normal",
+  [Difficulty.Hard]: "hard",
 };
 const LEVEL_ORDER = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -28,6 +42,7 @@ function element<T extends Element = HTMLElement>(id: string): T {
 const board = element("board");
 const keypad = element("keypad");
 const status = element("status");
+const clock = element("clock");
 const notesButton = element<HTMLButtonElement>("notes");
 const undoButton = element<HTMLButtonElement>("undo");
 const redoButton = element<HTMLButtonElement>("redo");
@@ -36,12 +51,15 @@ const hintPanel = element("hint-panel");
 const hintNext = element<HTMLButtonElement>("hint-next");
 const newDialog = element<HTMLDialogElement>("new-dialog");
 const guide = element<HTMLDialogElement>("guide");
+const statsDialog = element<HTMLDialogElement>("stats-dialog");
 const linkDialog = element<HTMLDialogElement>("link-dialog");
 
 let session: Session;
 let difficulty: Difficulty;
 /** A puzzle from a link, waiting for the player to agree to open it. */
 let linkedGame: Game | null = null;
+/** When the clock was last brought up to date. */
+let lastTick = performance.now();
 let selected = CENTER;
 let notesMode = false;
 /** The steps being explained and which one is showing. */
@@ -100,15 +118,30 @@ function finishMove(result: MoveResult) {
   } else if (result === MoveResult.FilledCell) {
     status.textContent = pick("先擦除这个数字，再记笔记", "Erase the digit before adding notes");
   } else {
-    gameChanged();
+    gameChanged(countWin());
   }
+}
+
+/** Adds the game to the statistics if it has just been solved. Returns what is
+    worth telling about it. */
+function countWin(): string {
+  const { game, slot, seconds, hinted = false, date } = session;
+  if (!game.isSolved() || session.counted) return "";
+  session.counted = true;
+  const category = slot === "daily" ? "daily" : CATEGORIES[difficulty];
+  const stats = readStats();
+  const isRecord = addWin(stats, { category, seconds, hinted, date });
+  storeStats(stats);
+  if (isRecord) return pick("，新纪录！", " A new best!");
+  const days = date ? currentStreak(stats, date) : 0;
+  return days > 1 ? pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`) : "";
 }
 
 function travel(step: "undo" | "redo") {
   const changed = session.game[step]();
   if (changed === undefined) return;
   selected = changed;
-  gameChanged();
+  gameChanged(countWin());
 }
 
 function toggleNotesMode() {
@@ -118,7 +151,10 @@ function toggleNotesMode() {
 
 /** Switches to another game. The current one is already stored. */
 function open(next: Session, message = "") {
-  session?.game.free();
+  if (session) {
+    storeTime(session);
+    session.game.free();
+  }
   session = next;
   difficulty = next.game.difficulty();
   selected = CENTER;
@@ -129,10 +165,11 @@ function open(next: Session, message = "") {
 
 function openNew(level: Difficulty, message?: string) {
   const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
-  open({ slot: "free", game: Game.generate(seed, level) }, message);
+  open({ slot: "free", game: Game.generate(seed, level), seconds: 0 }, message);
 }
 
 function openFree() {
+  if (session) storeTime(session);
   const saved = restore("free");
   if (typeof saved === "object") open(saved);
   else if (saved === "none") {
@@ -146,6 +183,7 @@ function openFree() {
 }
 
 function openDaily() {
+  if (session) storeTime(session);
   const saved = restore("daily");
   open(typeof saved === "object" && saved.date === today() ? saved : dailyPuzzle(today()));
 }
@@ -169,6 +207,7 @@ function openLink() {
     );
     return;
   }
+  if (session) storeTime(session);
   const saved = restore("free");
   if (typeof saved === "object") {
     const { game } = saved;
@@ -187,12 +226,12 @@ function openLink() {
       return;
     }
   }
-  open({ slot: "free", game: linked });
+  open({ slot: "free", game: linked, seconds: 0 });
 }
 
 function onLinkChoice(choice: string) {
   if (choice !== "open" || !linkedGame) return;
-  open({ slot: "free", game: linkedGame });
+  open({ slot: "free", game: linkedGame, seconds: 0 });
   linkedGame = null;
 }
 
@@ -249,6 +288,8 @@ function onSwitchLanguage() {
 function showHint() {
   const { game } = session;
   if (game.isSolved()) return;
+  session.hinted = true;
+  store(session);
   hint = null;
   mistakes = new Set(game.mistakes());
   if (mistakes.size > 0) {
@@ -294,13 +335,65 @@ function closeHint() {
   if (hint) select(selected);
 }
 
+/** Adds the time since the last tick, unless the player cannot be playing. */
+function tick() {
+  const now = performance.now();
+  // Ticks are far apart after the computer was asleep.
+  const passed = Math.min(now - lastTick, 2000) / 1000;
+  lastTick = now;
+  const paused = document.hidden || document.querySelector("dialog[open]");
+  if (paused || session.seconds === undefined || session.game.isSolved()) return;
+  session.seconds += passed;
+  renderClock();
+}
+
+function renderClock() {
+  const { seconds } = session;
+  clock.textContent = seconds === undefined ? "" : formatTime(seconds);
+}
+
+function describeWin(news: string): string {
+  const { seconds } = session;
+  if (seconds === undefined) return pick("全对！这局完成了", "All correct. Well done!") + news;
+  const time = formatTime(seconds);
+  return pick(`全对！用时 ${time}`, `All correct in ${time}!`) + news;
+}
+
+function showStats() {
+  const { tallies, streak } = readStats();
+  const rows: [name: string, category: Category][] = [
+    ...LEVEL_ORDER.map((level): [string, Category] => [pick(...LEVELS[level]), CATEGORIES[level]]),
+    [pick("每日一题", "Daily puzzle"), "daily"],
+  ];
+  element("stats-rows").replaceChildren(
+    ...rows.map(([name, category]) => {
+      const { solved, best } = tallies[category];
+      const row = document.createElement("tr");
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      heading.textContent = name;
+      row.append(heading);
+      for (const value of [String(solved), best === undefined ? "–" : formatTime(best)]) {
+        row.insertCell().textContent = value;
+      }
+      return row;
+    }),
+  );
+  const days = currentStreak({ tallies, streak }, today());
+  element("streak").textContent = pick(
+    `每日一题连续 ${days} 天，最长 ${streak.longest} 天。`,
+    `Daily puzzles in a row: ${days}. Longest: ${streak.longest}.`,
+  );
+  statsDialog.showModal();
+}
+
 /** Saves and redraws after any change to the game. */
-function gameChanged() {
+function gameChanged(news = "") {
   const { game } = session;
   hint = null;
   mistakes = new Set();
   const saved = store(session);
-  if (game.isSolved()) status.textContent = pick("全对！这局完成了", "All correct. Well done!");
+  if (game.isSolved()) status.textContent = describeWin(news);
   else if (!saved) status.textContent = pick(
       "浏览器不允许保存，刷新后进度会丢失",
       "This browser blocks saving. Reloading will lose your progress.",
@@ -344,6 +437,7 @@ function render() {
     key.classList.toggle("done", used >= 9);
   });
 
+  renderClock();
   renderHintPanel();
   hintButton.disabled = solved;
   keypad.classList.toggle("noting", notesMode);
@@ -438,12 +532,25 @@ async function main() {
   element("share").addEventListener("click", async () => {
     status.textContent = await share(linkTo(session.game));
   });
+  element("stats").addEventListener("click", showStats);
   element("language").addEventListener("click", onSwitchLanguage);
   element("help").addEventListener("click", showGuide);
   element("new").addEventListener("click", showNewDialog);
   onChoice(newDialog, onNewChoice);
   onChoice(linkDialog, onLinkChoice);
   window.addEventListener("hashchange", openLink);
+  setInterval(tick, 500);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) storeTime(session);
+    // The time away does not count.
+    else lastTick = performance.now();
+  });
+  window.addEventListener("pagehide", () => storeTime(session));
+
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    // Without it, the game still works while there is a network.
+    navigator.serviceWorker.register("./sw.js").catch(console.warn);
+  }
 }
 
 main().catch((error: unknown) => {

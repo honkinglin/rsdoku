@@ -1,4 +1,5 @@
 import { Game } from "../wasm/rsdoku_wasm.js";
+import { type Stats, parseStats } from "./stats";
 
 /** The daily puzzle is kept apart, so that it never replaces another game. */
 export type Slot = "free" | "daily";
@@ -8,19 +9,42 @@ export interface Session {
   game: Game;
   /** The day a daily puzzle belongs to, as YYYY-MM-DD. */
   date?: string;
+  /** Time played. Undefined if the game was started before this was kept. */
+  seconds?: number;
+  /** Whether a hint was used. */
+  hinted?: boolean;
+  /** Whether solving it has been added to the statistics. */
+  counted?: boolean;
 }
 
 const KEYS: Record<Slot, string> = { free: "rsdoku.game", daily: "rsdoku.daily" };
 const LAST_SLOT_KEY = "rsdoku.last";
+const STATS_KEY = "rsdoku.stats";
 
 /** Returns false if the browser refuses to store data. */
-export function store({ slot, game, date }: Session): boolean {
+export function store(session: Session): boolean {
   try {
-    localStorage.setItem(KEYS[slot], JSON.stringify({ game: game.save(), date }));
-    localStorage.setItem(LAST_SLOT_KEY, slot);
+    localStorage.setItem(KEYS[session.slot], write(session));
+    localStorage.setItem(LAST_SLOT_KEY, session.slot);
     return true;
   } catch {
     return false;
+  }
+}
+
+function write({ game, date, seconds, hinted, counted }: Session): string {
+  return JSON.stringify({ game: game.save(), date, seconds, hinted, counted });
+}
+
+/** Updates the time of a game that is already stored, unless it was played on
+    or replaced in another tab. */
+export function storeTime(session: Session) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEYS[session.slot]) ?? "{}");
+    if (stored.game !== session.game.save()) return;
+    localStorage.setItem(KEYS[session.slot], write(session));
+  } catch {
+    // The player has already been told that saving does not work.
   }
 }
 
@@ -28,9 +52,18 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
   try {
     const text = localStorage.getItem(KEYS[slot]);
     if (text === null) return "none";
-    const { game, date } = JSON.parse(text);
+    const { game: savedGame, date, seconds, hinted, counted } = JSON.parse(text);
     if (slot === "daily" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "unreadable";
-    return { slot, game: Game.load(game), date };
+    const game = Game.load(savedGame);
+    const untouched = !game.canUndo() && !game.canRedo();
+    return {
+      slot,
+      game,
+      date,
+      seconds: Number.isFinite(seconds) && seconds >= 0 ? seconds : untouched ? 0 : undefined,
+      hinted: hinted === true,
+      counted: counted === true,
+    };
   } catch {
     return "unreadable";
   }
@@ -42,5 +75,21 @@ export function lastSlot(): Slot {
     return localStorage.getItem(LAST_SLOT_KEY) === "daily" ? "daily" : "free";
   } catch {
     return "free";
+  }
+}
+
+export function readStats(): Stats {
+  try {
+    return parseStats(localStorage.getItem(STATS_KEY));
+  } catch {
+    return parseStats(null);
+  }
+}
+
+export function storeStats(stats: Stats) {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // The player has already been told that saving does not work.
   }
 }

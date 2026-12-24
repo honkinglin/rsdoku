@@ -327,9 +327,24 @@ s.note::after {
   gap: 8px;
 }
 
-#status {
+/* The clock shows when there is nothing to say. */
+.messages {
+  display: grid;
   min-height: 24px;
   text-align: center;
+}
+
+.messages > * {
+  grid-area: 1 / 1;
+}
+
+#status:not(:empty) + #clock {
+  visibility: hidden;
+}
+
+#clock {
+  color: #40594b;
+  font-variant-numeric: tabular-nums;
 }
 
 .solved #status {
@@ -377,7 +392,7 @@ s.note::after {
 }
 
 /* The hint takes the place of the keys. */
-.hinting :is(#keypad, .tools, .keys, #status, #language) {
+.hinting :is(#keypad, .tools, .keys, .messages, .more) {
   display: none;
 }
 
@@ -537,15 +552,46 @@ figcaption {
   }
 }
 
+#stats-dialog table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+#stats-dialog :is(th, td) {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule-light);
+  font-weight: 400;
+  text-align: right;
+}
+
+#stats-dialog th[scope="row"] {
+  text-align: left;
+}
+
+#stats-dialog tbody td {
+  color: var(--ink);
+}
+
+.small {
+  color: #40594b;
+  font-size: 14px;
+}
+
 .choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
-#language {
-  justify-self: center;
+.more {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+
+.more button {
   min-height: 28px;
+  padding: 0 8px;
   background: transparent;
   color: #40594b;
 }
@@ -575,9 +621,12 @@ figcaption {
     min-height: 9em;
   }
 
-  #language {
+  .more {
     order: 2;
-    justify-self: start;
+    justify-content: start;
+  }
+
+  .more button {
     padding: 0;
   }
 
@@ -586,7 +635,7 @@ figcaption {
   }
 
   /* Below the keys, so that they line up with the top of the board. */
-  #status {
+  .messages {
     order: 1;
     text-align: left;
   }

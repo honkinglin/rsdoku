@@ -21,6 +21,10 @@ hints that explain their reasoning.
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links**, in the browser. Everyone gets the same puzzle each
   day, and any puzzle can be shared as a link.
+- **Times and statistics**, in the browser: best times without hints, and how many
+  daily puzzles you solved in a row.
+- **Works offline.** After the first visit, the web game opens without a network,
+  and it can be installed like an app.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
@@ -99,7 +103,7 @@ guessing:
 
 ## Development
 
-The web game needs Node.js 22.12 or later,
+The web game needs Node.js 22.18 or later,
 [wasm-pack](https://github.com/wasm-bindgen/wasm-pack) and the
 `wasm32-unknown-unknown` Rust target.
 

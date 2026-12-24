@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "scripts": {
     "wasm": "wasm-pack build ../crates/rsdoku-wasm --target web --no-pack --out-dir ../../web/wasm -- --locked",

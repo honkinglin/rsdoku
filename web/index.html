@@ -6,6 +6,8 @@
     <meta name="theme-color" content="#d5e6da" />
     <meta name="description" content="Sudoku with hints that explain their reasoning. 数独，提示会讲清楚每一步的理由。" />
     <title>Sudoku 数独</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script>
       // Before the page is drawn, so that it does not flash in the wrong
@@ -39,7 +41,10 @@
       </div>
 
       <div class="controls">
-        <p id="status" role="status"></p>
+        <div class="messages">
+          <p id="status" role="status"></p>
+          <p id="clock" role="timer"></p>
+        </div>
         <div id="keypad" role="group"></div>
         <div class="tools">
           <button id="notes" type="button" aria-pressed="false"><span lang="zh">笔记</span><span lang="en">Notes</span></button>
@@ -57,7 +62,10 @@
           </div>
         </section>
         <p class="keys"><span lang="zh">方向键移动，1–9 填数，退格擦除，N 切换笔记，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Arrow keys move, 1–9 fill in, Backspace erases, N switches notes, H gives a hint, Ctrl/⌘+Z undoes</span></p>
-        <button id="language" type="button" class="quiet"><span lang="zh">English</span><span lang="en">中文</span></button>
+        <div class="more">
+          <button id="stats" type="button" class="quiet"><span lang="zh">战绩</span><span lang="en">Statistics</span></button>
+          <button id="language" type="button" class="quiet"><span lang="zh">English</span><span lang="en">中文</span></button>
+        </div>
       </div>
     </main>
 
@@ -148,6 +156,28 @@
           </p>
         </div>
       </section>
+    </dialog>
+
+    <dialog id="stats-dialog" aria-labelledby="stats-title">
+      <form method="dialog">
+        <h2 id="stats-title"><span lang="zh">战绩</span><span lang="en">Statistics</span></h2>
+        <table>
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="col"><span lang="zh">完成</span><span lang="en">Solved</span></th>
+              <th scope="col"><span lang="zh">最佳用时</span><span lang="en">Best time</span></th>
+            </tr>
+          </thead>
+          <tbody id="stats-rows"></tbody>
+        </table>
+        <p id="streak"></p>
+        <p class="small">
+          <span lang="zh">最佳用时只算没用提示的局。战绩只保存在这个浏览器里。</span
+          ><span lang="en">Best times are without hints. Statistics stay in this browser.</span>
+        </p>
+        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
+      </form>
     </dialog>
 
     <dialog id="link-dialog" aria-labelledby="link-title">

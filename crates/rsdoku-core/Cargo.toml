@@ -1,0 +1,15 @@
+[package]
+name = "rsdoku-core"
+description = "Sudoku board, solver, unique-solution puzzle generator and game state, with no I/O"
+keywords = ["sudoku", "puzzle", "solver", "generator", "game"]
+categories = ["games", "algorithms"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+proptest = "1.12"
+
+[lints]
+workspace = true

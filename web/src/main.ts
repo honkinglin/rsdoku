@@ -6,18 +6,18 @@ import { dailyPuzzle, nameDate, today } from "./daily";
 import { buildGrid, hintNotes, noteElement } from "./grid";
 import { fillGuide } from "./guide";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
+import { pick, switchLanguage } from "./language";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { type Session, lastSlot, restore, store } from "./storage";
 
-const LEVELS: Record<Difficulty, string> = {
-  [Difficulty.Easy]: "简单",
-  [Difficulty.Normal]: "普通",
-  [Difficulty.Hard]: "困难",
+const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
+  [Difficulty.Easy]: ["简单", "Easy"],
+  [Difficulty.Normal]: ["普通", "Normal"],
+  [Difficulty.Hard]: ["困难", "Hard"],
 };
 const LEVEL_ORDER = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CENTER = 40;
-const WELCOME = "第一次玩？先看看“玩法”";
 
 function element<T extends Element = HTMLElement>(id: string): T {
   const found = document.querySelector<T>(`#${id}`);
@@ -63,16 +63,17 @@ function buildBoard(): HTMLElement[] {
 }
 
 function buildKeypad(): HTMLButtonElement[] {
-  const addKey = (label: string, action: () => void) => {
+  const addKey = (label: string | Node, action: () => void) => {
     const key = document.createElement("button");
     key.type = "button";
-    key.textContent = label;
+    key.append(label);
     key.addEventListener("click", action);
     keypad.append(key);
     return key;
   };
   const keys = DIGITS.map((digit) => addKey(String(digit), () => enter(digit)));
-  addKey("擦除", erase).classList.add("erase");
+  const eraseLabel = element<HTMLTemplateElement>("erase-label").content;
+  addKey(eraseLabel, erase).classList.add("erase");
   return keys;
 }
 
@@ -95,9 +96,9 @@ function erase() {
 
 function finishMove(result: MoveResult) {
   if (result === MoveResult.GivenCell) {
-    status.textContent = "这是题目给出的数字，不能改";
+    status.textContent = pick("这是题目给出的数字，不能改", "This digit is part of the puzzle");
   } else if (result === MoveResult.FilledCell) {
-    status.textContent = "先擦除这个数字，再记笔记";
+    status.textContent = pick("先擦除这个数字，再记笔记", "Erase the digit before adding notes");
   } else {
     gameChanged();
   }
@@ -134,7 +135,14 @@ function openNew(level: Difficulty, message?: string) {
 function openFree() {
   const saved = restore("free");
   if (typeof saved === "object") open(saved);
-  else openNew(Difficulty.Easy, saved === "unreadable" ? "上次的进度读不出来，已开始新的一局" : WELCOME);
+  else if (saved === "none") {
+    openNew(Difficulty.Easy, pick("第一次玩？先看看“玩法”", "New to Sudoku? See the guide"));
+  } else {
+    openNew(
+      Difficulty.Easy,
+      pick("上次的进度读不出来，已开始新的一局", "Your last game could not be read. This is a new one."),
+    );
+  }
 }
 
 function openDaily() {
@@ -155,7 +163,10 @@ function openLink() {
   const linked = takeLinkedPuzzle();
   if (linked === "none") return;
   if (linked === "invalid") {
-    status.textContent = "分享链接里的题目不完整或有误，打不开";
+    status.textContent = pick(
+      "分享链接里的题目不完整或有误，打不开",
+      "The puzzle in this link is incomplete or invalid",
+    );
     return;
   }
   const saved = restore("free");
@@ -196,10 +207,13 @@ function onChoice(dialog: HTMLDialogElement, callback: (choice: string) => void)
 
 function showNewDialog() {
   const isDaily = session.slot === "daily";
-  element("daily").textContent = `每日一题 ${nameDate(today())}`;
+  element("daily").textContent = pick("每日一题 ", "Daily puzzle, ") + nameDate(today());
   element("daily").hidden = isDaily && session.date === today();
   element("back").hidden = !isDaily;
-  element("replace-note").textContent = `或者选个难度，${isDaily ? "之前" : "现在"}那局会被替换：`;
+  element("replace-note").textContent = pick(
+    `或者选个难度，${isDaily ? "之前" : "现在"}那局会被替换：`,
+    `Or choose a level. This replaces your ${isDaily ? "earlier" : "current"} game:`,
+  );
   newDialog.showModal();
 }
 
@@ -217,20 +231,43 @@ function showGuide() {
   guide.showModal();
 }
 
+/** Sets the text that is not in the page in both languages. */
+function applyLanguage() {
+  document.title = pick("数独", "Sudoku");
+  board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
+  keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
+  // It is filled in again when it is opened.
+  for (const drawn of guide.querySelectorAll("figure, .lesson.drawn")) drawn.remove();
+}
+
+function onSwitchLanguage() {
+  switchLanguage();
+  applyLanguage();
+  gameChanged();
+}
+
 function showHint() {
   const { game } = session;
   if (game.isSolved()) return;
   hint = null;
   mistakes = new Set(game.mistakes());
   if (mistakes.size > 0) {
-    status.textContent = `有 ${mistakes.size} 个数字填错了，先改正红圈里的`;
+    status.textContent = pick(
+      `有 ${mistakes.size} 个数字填错了，先改正红圈里的`,
+      mistakes.size === 1
+        ? "The circled digit is wrong. Fix it first."
+        : `The ${mistakes.size} circled digits are wrong. Fix them first.`,
+    );
   } else {
     const steps = game.hint();
     if (steps.length > 0) {
       hint = { steps, index: 0 };
       status.textContent = "";
     } else {
-      status.textContent = "这道题的下一步太难，提示讲不了";
+      status.textContent = pick(
+        "这道题的下一步太难，提示讲不了",
+        "The next step is too hard for the hints to explain",
+      );
     }
   }
   render();
@@ -263,8 +300,11 @@ function gameChanged() {
   hint = null;
   mistakes = new Set();
   const saved = store(session);
-  if (game.isSolved()) status.textContent = "全对！这局完成了";
-  else if (!saved) status.textContent = "浏览器不允许保存，刷新后进度会丢失";
+  if (game.isSolved()) status.textContent = pick("全对！这局完成了", "All correct. Well done!");
+  else if (!saved) status.textContent = pick(
+      "浏览器不允许保存，刷新后进度会丢失",
+      "This browser blocks saving. Reloading will lose your progress.",
+    );
   else status.textContent = "";
   render();
 }
@@ -310,8 +350,8 @@ function render() {
   notesButton.setAttribute("aria-pressed", String(notesMode));
   undoButton.disabled = !game.canUndo();
   redoButton.disabled = !game.canRedo();
-  element("level-label").textContent = date ? "每日" : "难度";
-  element("level").textContent = date ? nameDate(date) : LEVELS[difficulty];
+  element("level-label").textContent = date ? pick("每日", "Daily") : pick("难度", "Level");
+  element("level").textContent = date ? nameDate(date) : pick(...LEVELS[difficulty]);
   document.body.classList.toggle("solved", solved);
 }
 
@@ -325,9 +365,9 @@ function renderHintPanel() {
   const isLast = index === steps.length - 1;
   element("hint-name").textContent = nameTechnique(step);
   element("hint-count").textContent =
-    steps.length > 1 ? `第 ${index + 1}/${steps.length} 步` : "";
+    steps.length > 1 ? pick(`第 ${index + 1}/${steps.length} 步`, `Step ${index + 1} of ${steps.length}`) : "";
   element("hint-text").textContent = explain(step, index === 0);
-  hintNext.textContent = isLast ? `填上 ${digitsIn(step.digits).join("")}` : "下一步";
+  hintNext.textContent = isLast ? pick("填上 ", "Fill in ") + digitsIn(step.digits).join("") : pick("下一步", "Next step");
 }
 
 function describe(
@@ -339,11 +379,11 @@ function describe(
 ): string {
   const parts = [nameCell(index)];
   if (digit !== 0) parts.push(String(digit));
-  else if (marks.length > 0) parts.push(`笔记 ${marks.join(" ")}`);
-  else parts.push("空");
-  if (given) parts.push("题目");
-  if (conflict) parts.push("有冲突");
-  return parts.join("，");
+  else if (marks.length > 0) parts.push(pick("笔记 ", "notes ") + marks.join(" "));
+  else parts.push(pick("空", "empty"));
+  if (given) parts.push(pick("题目", "given"));
+  if (conflict) parts.push(pick("有冲突", "wrong"));
+  return parts.join(pick("，", ", "));
 }
 
 const ARROWS: Record<string, [row: number, col: number]> = {
@@ -383,6 +423,7 @@ function onKeyDown(event: KeyboardEvent) {
 }
 
 async function main() {
+  applyLanguage();
   await init();
   resume();
   openLink();
@@ -397,6 +438,7 @@ async function main() {
   element("share").addEventListener("click", async () => {
     status.textContent = await share(linkTo(session.game));
   });
+  element("language").addEventListener("click", onSwitchLanguage);
   element("help").addEventListener("click", showGuide);
   element("new").addEventListener("click", showNewDialog);
   onChoice(newDialog, onNewChoice);
@@ -406,5 +448,8 @@ async function main() {
 
 main().catch((error: unknown) => {
   console.error(error);
-  status.textContent = "游戏没能加载，请刷新页面；如果还不行，请更新浏览器";
+  status.textContent = pick(
+    "游戏没能加载，请刷新页面；如果还不行，请更新浏览器",
+    "The game could not load. Reload the page, or update your browser if that does not help.",
+  );
 });

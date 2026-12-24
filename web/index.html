@@ -1,25 +1,38 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#d5e6da" />
-    <meta name="description" content="打开就能玩的数独，每道题只有一个解，进度自动保存。" />
-    <title>数独</title>
+    <meta name="description" content="Sudoku with hints that explain their reasoning. 数独，提示会讲清楚每一步的理由。" />
+    <title>Sudoku 数独</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script>
+      // Before the page is drawn, so that it does not flash in the wrong
+      // language. See src/language.ts.
+      (() => {
+        let chosen = null;
+        try {
+          chosen = localStorage.getItem("rsdoku.language");
+        } catch {}
+        const known = navigator.languages.find((language) => /^(zh|en)\b/i.test(language));
+        const language = chosen ?? known ?? "en";
+        document.documentElement.lang = /^zh/i.test(language) ? "zh-CN" : "en";
+      })();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <main>
       <header>
-        <h1>数独</h1>
+        <h1><span lang="zh">数独</span><span lang="en">Sudoku</span></h1>
         <p class="level"><span id="level-label"></span> <span id="level"></span></p>
-        <button id="help" type="button">玩法</button>
-        <button id="new" type="button">新游戏</button>
+        <button id="help" type="button"><span lang="zh">玩法</span><span lang="en">Guide</span></button>
+        <button id="new" type="button"><span lang="zh">新游戏</span><span lang="en">New game</span></button>
       </header>
 
       <div class="sheet">
-        <div id="board" role="grid" aria-label="数独棋盘"></div>
+        <div id="board" role="grid"></div>
         <svg id="tick" viewBox="0 0 100 100" aria-hidden="true">
           <path pathLength="1" d="M16 54 C24 60 32 70 39 82 C50 54 66 32 90 14" />
         </svg>
@@ -27,59 +40,75 @@
 
       <div class="controls">
         <p id="status" role="status"></p>
-        <div id="keypad" role="group" aria-label="数字键"></div>
+        <div id="keypad" role="group"></div>
         <div class="tools">
-          <button id="notes" type="button" aria-pressed="false">笔记</button>
-          <button id="undo" type="button">撤销</button>
-          <button id="redo" type="button">重做</button>
-          <button id="hint" type="button">提示</button>
-          <button id="share" type="button">分享</button>
+          <button id="notes" type="button" aria-pressed="false"><span lang="zh">笔记</span><span lang="en">Notes</span></button>
+          <button id="undo" type="button"><span lang="zh">撤销</span><span lang="en">Undo</span></button>
+          <button id="redo" type="button"><span lang="zh">重做</span><span lang="en">Redo</span></button>
+          <button id="hint" type="button"><span lang="zh">提示</span><span lang="en">Hint</span></button>
+          <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
         </div>
         <section id="hint-panel" aria-labelledby="hint-name" hidden>
           <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
           <p id="hint-text" aria-live="polite"></p>
           <div class="hint-actions">
-            <button id="hint-close" type="button">收起</button>
+            <button id="hint-close" type="button"><span lang="zh">收起</span><span lang="en">Close</span></button>
             <button id="hint-next" type="button"></button>
           </div>
         </section>
-        <p class="keys">方向键移动，1–9 填数，退格擦除，N 切换笔记，H 提示，Ctrl/⌘+Z 撤销</p>
+        <p class="keys"><span lang="zh">方向键移动，1–9 填数，退格擦除，N 切换笔记，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Arrow keys move, 1–9 fill in, Backspace erases, N switches notes, H gives a hint, Ctrl/⌘+Z undoes</span></p>
+        <button id="language" type="button" class="quiet"><span lang="zh">English</span><span lang="en">中文</span></button>
       </div>
     </main>
 
+    <template id="erase-label"><span lang="zh">擦除</span><span lang="en">Erase</span></template>
+
     <dialog id="new-dialog" aria-labelledby="new-title">
       <form method="dialog">
-        <h2 id="new-title">开始新游戏</h2>
+        <h2 id="new-title"><span lang="zh">开始新游戏</span><span lang="en">New game</span></h2>
         <button id="daily" value="daily"></button>
-        <button id="back" value="back">回到之前那局</button>
+        <button id="back" value="back"><span lang="zh">回到之前那局</span><span lang="en">Back to my earlier game</span></button>
         <p id="replace-note"></p>
         <div class="choices">
-          <button value="0">简单</button>
-          <button value="1">普通</button>
-          <button value="2">困难</button>
+          <button value="0"><span lang="zh">简单</span><span lang="en">Easy</span></button>
+          <button value="1"><span lang="zh">普通</span><span lang="en">Normal</span></button>
+          <button value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
         </div>
-        <button value="" class="quiet">继续这局</button>
+        <button value="" class="quiet"><span lang="zh">继续这局</span><span lang="en">Keep playing</span></button>
       </form>
     </dialog>
 
     <dialog id="guide" aria-labelledby="guide-title">
       <form method="dialog">
-        <h2 id="guide-title">数独怎么玩</h2>
-        <button>关闭</button>
+        <h2 id="guide-title"><span lang="zh">数独怎么玩</span><span lang="en">How to play Sudoku</span></h2>
+        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
       </form>
 
       <section id="guide-rules" class="lesson">
         <div>
-          <h3>规则</h3>
-          <p>
-            棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。把空格填满，让每一行、每一列、每一宫里，1
-            到 9 都正好各出现一次。
-          </p>
-          <p>黑色的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
+          <h3><span lang="zh">规则</span><span lang="en">Rules</span></h3>
+          <div lang="zh">
+            <p>
+              棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。把空格填满，让每一行、每一列、每一宫里，1
+              到 9 都正好各出现一次。
+            </p>
+            <p>黑色的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
+          </div>
+          <div lang="en">
+            <p>
+              The board has 9 rows and 9 columns, and thick lines divide it into 9 boxes of 3×3. Fill
+              in the empty cells so that every row, every column and every box has each digit from 1
+              to 9 exactly once.
+            </p>
+            <p>
+              The black printed digits are the puzzle and cannot be changed. The blue handwritten ones
+              are yours, to erase or undo at any time.
+            </p>
+          </div>
         </div>
       </section>
 
-      <section>
+      <section lang="zh">
         <h3>从哪里开始</h3>
         <ol>
           <li>先看数字最多的行、列或宫，空格少，最容易看出缺什么。</li>
@@ -90,21 +119,43 @@
         </ol>
         <p>这里的每道题都只有一个解，靠推理就能做完，不需要猜。</p>
       </section>
+      <section lang="en">
+        <h3>Where to start</h3>
+        <ol>
+          <li>Look at the fullest rows, columns and boxes. With few gaps, it is easy to see what is missing.</li>
+          <li>Tap a digit on the board to turn all its copies yellow, and see where else it can go.</li>
+          <li>Fill in a digit only when you are sure. If not, turn on Notes to write down what is possible, and remove digits as you rule them out.</li>
+          <li>After each digit, look again at its row, column and box. One often leads to the next.</li>
+          <li>If you are stuck, use Hint. It explains the next step, or circles any wrong digits first.</li>
+        </ol>
+        <p>Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.</p>
+      </section>
 
       <section id="guide-lessons">
-        <h3>解题技巧</h3>
-        <p>
-          从易到难排列，先学会前两种就能做完简单题和普通题。图里的蓝格是关键的格子，小数字是候选，红笔划掉的是可以排除的。排除之后，往往就能用前两种技巧填出数字。
-        </p>
+        <div lang="zh">
+          <h3>解题技巧</h3>
+          <p>
+            从易到难排列，先学会前两种就能做完简单题和普通题。图里的蓝格是关键的格子，小数字是候选，红笔划掉的是可以排除的。排除之后，往往就能用前两种技巧填出数字。
+          </p>
+        </div>
+        <div lang="en">
+          <h3>Techniques</h3>
+          <p>
+            These go from easy to hard. The first two are enough for easy and normal puzzles. In the
+            pictures, the blue cells are the ones that matter, small digits are candidates, and those
+            struck out in red can be ruled out. After that, one of the first two techniques often
+            gives you a digit.
+          </p>
+        </div>
       </section>
     </dialog>
 
     <dialog id="link-dialog" aria-labelledby="link-title">
       <form method="dialog">
-        <h2 id="link-title">打开分享的题目？</h2>
-        <p>你有一局还没做完，打开后会被替换，无法找回。</p>
-        <button value="open">打开分享的题目</button>
-        <button value="" class="quiet">保留我的那局</button>
+        <h2 id="link-title"><span lang="zh">打开分享的题目？</span><span lang="en">Open the shared puzzle?</span></h2>
+        <p><span lang="zh">你有一局还没做完，打开后会被替换，无法找回。</span><span lang="en">This replaces your unfinished game, which cannot be recovered.</span></p>
+        <button value="open"><span lang="zh">打开分享的题目</span><span lang="en">Open the shared puzzle</span></button>
+        <button value="" class="quiet"><span lang="zh">保留我的那局</span><span lang="en">Keep my game</span></button>
       </form>
     </dialog>
   </body>

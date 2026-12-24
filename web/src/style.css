@@ -31,6 +31,16 @@ body {
   font: 16px/1.5 "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
 }
 
+/* Fixed text is in the page in both languages. */
+:root:lang(en) [lang="zh"],
+:root:lang(zh) [lang="en"] {
+  display: none;
+}
+
+:root:lang(en) body {
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
 main {
   /* Leaves room for the header and controls below the board. */
   --board: min(100vw - 2 * var(--gap), 100dvh - 292px, 560px);
@@ -86,6 +96,31 @@ h1 {
 @media (max-width: 350px) {
   #level-label {
     display: none;
+  }
+}
+
+/* English takes more room. */
+@media (max-width: 400px) {
+  :root:lang(en) #level-label {
+    display: none;
+  }
+}
+
+@media (max-width: 350px) {
+  :root:lang(en) header {
+    gap: 6px;
+  }
+
+  :root:lang(en) h1 {
+    font-size: 20px;
+  }
+
+  :root:lang(en) .level #level {
+    min-width: 3.2em;
+  }
+
+  :root:lang(en) header button {
+    padding: 0 6px;
   }
 }
 
@@ -342,7 +377,7 @@ s.note::after {
 }
 
 /* The hint takes the place of the keys. */
-.hinting :is(#keypad, .tools, .keys, #status) {
+.hinting :is(#keypad, .tools, .keys, #status, #language) {
   display: none;
 }
 
@@ -368,6 +403,11 @@ s.note::after {
 #hint-text {
   /* Room for the longest explanations, so that the buttons stay put. */
   min-height: 4.5em;
+}
+
+/* English takes more lines. */
+:root:lang(en) #hint-text {
+  min-height: 6em;
 }
 
 .hint-actions {
@@ -503,6 +543,13 @@ figcaption {
   gap: 8px;
 }
 
+#language {
+  justify-self: center;
+  min-height: 28px;
+  background: transparent;
+  color: #40594b;
+}
+
 .quiet {
   border-color: transparent;
 }
@@ -522,6 +569,20 @@ figcaption {
 
   .controls {
     align-content: start;
+  }
+
+  :root:lang(en) #hint-text {
+    min-height: 9em;
+  }
+
+  #language {
+    order: 2;
+    justify-self: start;
+    padding: 0;
+  }
+
+  :root:lang(en) .tools button {
+    font-size: 14px;
   }
 
   /* Below the keys, so that they line up with the top of the board. */

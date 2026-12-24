@@ -9,8 +9,9 @@ use rsdoku_core::{Difficulty, DigitSet, Position};
 use unicode_width::UnicodeWidthChar;
 
 use crate::app::{App, Panel};
-use crate::guide::PAGES;
+use crate::guide::{PAGES, page as guide_page};
 use crate::hint::{explain, name_digits, name_technique};
+use crate::lang::Lang;
 
 const PANEL_WIDTH: u16 = 34;
 const GAP: u16 = 3;
@@ -74,7 +75,11 @@ pub fn draw(frame: &mut Frame, app: &App) {
     };
     let (width, height) = size.board();
     if area.width < width || area.height < height + 2 {
-        let message = format!("窗口太小，至少要 {width}×{} 才放得下棋盘", height + 2);
+        let height = height + 2;
+        let message = match app.lang {
+            Lang::Chinese => format!("窗口太小，至少要 {width}×{height} 才放得下棋盘"),
+            Lang::English => format!("The board needs a window of at least {width}x{height}"),
+        };
         let lines = wrap(&message, area.width).into_iter().map(Line::from);
         draw_lines(frame.buffer_mut(), area, lines);
         return;
@@ -110,16 +115,25 @@ pub fn draw(frame: &mut Frame, app: &App) {
     draw_lines(buffer, panel, panel_lines(app, panel.width));
 }
 
+/// The name of a difficulty, in Chinese and English.
+const fn level(difficulty: Difficulty) -> (&'static str, &'static str) {
+    match difficulty {
+        Difficulty::Easy => ("简单", "Easy"),
+        Difficulty::Normal => ("普通", "Normal"),
+        Difficulty::Hard => ("困难", "Hard"),
+    }
+}
+
 fn title_line(app: &App) -> Line<'static> {
-    let difficulty = match app.difficulty {
-        Difficulty::Easy => "简单",
-        Difficulty::Normal => "普通",
-        Difficulty::Hard => "困难",
-    };
-    let mut line = Line::from(vec!["数独".bold(), "  难度 ".into(), difficulty.cyan()]);
+    let (chinese, english) = level(app.difficulty);
+    let mut line = Line::from(vec![
+        app.lang.pick("数独", "Sudoku").bold(),
+        app.lang.pick("  难度 ", "  Level ").into(),
+        app.lang.pick(chinese, english).cyan(),
+    ]);
     if app.notes_mode {
         line.push_span("  ");
-        line.push_span(" 笔记 ".reversed());
+        line.push_span(app.lang.pick(" 笔记 ", " Notes ").reversed());
     }
     line
 }
@@ -255,72 +269,97 @@ const fn junction(col: u16, row: u16) -> &'static str {
 }
 
 fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
+    let lang = app.lang;
     let mut lines: Vec<Line> = Vec::new();
     match &app.panel {
         Panel::Hint { steps, index } => {
             let step = &steps[*index];
-            let mut title = Line::from(name_technique(step.technique).bold());
+            let mut title = Line::from(name_technique(step.technique, lang).bold());
             if steps.len() > 1 {
-                title.push_span(format!("  第 {}/{} 步", index + 1, steps.len()));
+                let (step, count) = (index + 1, steps.len());
+                title.push_span(match lang {
+                    Lang::Chinese => format!("  第 {step}/{count} 步"),
+                    Lang::English => format!("  Step {step} of {count}"),
+                });
             }
             lines.push(title);
             lines.push(Line::default());
-            lines.extend(wrapped(&explain(step, *index == 0), width));
+            lines.extend(wrapped(&explain(step, *index == 0, lang), width));
             lines.push(Line::default());
             let next = match step.placement() {
-                Some((_, digit)) => format!("填上 {digit}"),
-                None => "下一步".to_owned(),
+                Some((_, digit)) => format!("{} {digit}", lang.pick("填上", "Fill in")),
+                None => lang.pick("下一步", "Next step").to_owned(),
             };
-            lines.push(key_line("回车", next));
-            lines.push(key_line("Esc", "收起"));
+            lines.push(key_line(lang.pick("回车", "Enter"), next));
+            lines.push(key_line("Esc", lang.pick("收起", "Close")));
             if !step.removed.is_empty() {
                 lines.push(Line::default());
             }
             // Last, as a small window may have no room for them. The board
             // shows them too, except where a compact cell is out of space.
             for (pos, digits) in &step.removed {
-                let cell = format!("{}行{}列", pos.row() + 1, pos.col() + 1);
-                lines.push(
-                    format!("排除 {cell} 的 {}", name_digits(*digits))
-                        .dim()
-                        .into(),
-                );
+                let (row, col) = (pos.row() + 1, pos.col() + 1);
+                let digits = name_digits(*digits, lang);
+                let line = match lang {
+                    Lang::Chinese => format!("排除 {row}行{col}列 的 {digits}"),
+                    Lang::English => format!("Not {digits} in row {row}, column {col}"),
+                };
+                lines.push(line.dim().into());
             }
         }
         Panel::Guide(page) => {
-            let shown = &PAGES[*page];
-            lines.push(format!("玩法 {}/{}", page + 1, PAGES.len()).dim().into());
+            let shown = guide_page(*page, lang);
+            lines.push(
+                format!("{} {}/{PAGES}", lang.pick("玩法", "Guide"), page + 1)
+                    .dim()
+                    .into(),
+            );
             lines.push(shown.title.bold().into());
             for paragraph in shown.paragraphs {
                 lines.push(Line::default());
                 lines.extend(wrapped(paragraph, width));
             }
             lines.push(Line::default());
-            let is_last = page + 1 == PAGES.len();
+            let is_last = page + 1 == PAGES;
             lines.push(key_line(
-                "回车",
-                if is_last { "回到棋盘" } else { "下一页" },
+                lang.pick("回车", "Enter"),
+                if is_last {
+                    lang.pick("回到棋盘", "Back to the board")
+                } else {
+                    lang.pick("下一页", "Next page")
+                },
             ));
             if *page > 0 {
-                lines.push(key_line("←", "上一页"));
+                lines.push(key_line("←", lang.pick("上一页", "Previous page")));
             }
             if !is_last {
-                lines.push(key_line("Esc", "回到棋盘"));
+                lines.push(key_line("Esc", lang.pick("回到棋盘", "Back to the board")));
             }
         }
         Panel::NewGame => {
-            lines.push("开始新游戏".bold().into());
+            lines.push(lang.pick("开始新游戏", "New game").bold().into());
             lines.push(Line::default());
-            lines.extend(wrapped("现在这局会被替换，无法找回。", width));
+            lines.extend(wrapped(
+                lang.pick(
+                    "现在这局会被替换，无法找回。",
+                    "This replaces the current game, which cannot be recovered.",
+                ),
+                width,
+            ));
             lines.push(Line::default());
-            lines.push(key_line("1", "简单"));
-            lines.push(key_line("2", "普通"));
-            lines.push(key_line("3", "困难"));
-            lines.push(key_line("Esc", "继续这局"));
+            lines.push(key_line("1", lang.pick("简单", "Easy")));
+            lines.push(key_line("2", lang.pick("普通", "Normal")));
+            lines.push(key_line("3", lang.pick("困难", "Hard")));
+            lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
         Panel::Keys => {
             if app.game.is_solved() {
-                lines.push("✓ 全对！这局完成了".green().bold().into());
+                lines.push(
+                    lang.pick("✓ 全对！这局完成了", "✓ All correct. Well done!")
+                        .green()
+                        .bold()
+                        .into(),
+                );
                 lines.push(Line::default());
             }
             if !app.message.is_empty() {
@@ -333,18 +372,37 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             }
             let notes = app.game.notes(app.cursor);
             if !notes.is_empty() {
-                lines.push(format!("这格的笔记：{}", name_digits(notes)).into());
+                lines.push(
+                    format!(
+                        "{}{}",
+                        lang.pick("这格的笔记：", "Notes here: "),
+                        name_digits(notes, lang)
+                    )
+                    .into(),
+                );
                 lines.push(Line::default());
             }
-            lines.push(key_line("方向键", "移动（或 hjkl、wasd）"));
-            lines.push(key_line("1-9", "填数"));
-            lines.push(key_line("x", "擦除（或退格）"));
-            lines.push(key_line("n", "切换笔记"));
-            lines.push(key_line("u / r", "撤销 / 重做"));
-            lines.push(key_line("?", "提示"));
-            lines.push(key_line("t", "玩法和技巧"));
-            lines.push(key_line("g", "新游戏"));
-            lines.push(key_line("q", "退出，进度会保存"));
+            lines.push(key_line(
+                lang.pick("方向键", "Arrows"),
+                lang.pick("移动（或 hjkl、wasd）", "Move (or hjkl, wasd)"),
+            ));
+            lines.push(key_line("1-9", lang.pick("填数", "Fill in a digit")));
+            lines.push(key_line(
+                "x",
+                lang.pick("擦除（或退格）", "Erase (or Backspace)"),
+            ));
+            lines.push(key_line("n", lang.pick("切换笔记", "Notes on or off")));
+            lines.push(key_line("u / r", lang.pick("撤销 / 重做", "Undo / redo")));
+            lines.push(key_line("?", lang.pick("提示", "Hint")));
+            lines.push(key_line(
+                "t",
+                lang.pick("玩法和技巧", "Rules and techniques"),
+            ));
+            lines.push(key_line("g", lang.pick("新游戏", "New game")));
+            lines.push(key_line(
+                "q",
+                lang.pick("退出，进度会保存", "Quit (progress is saved)"),
+            ));
         }
     }
     lines
@@ -369,30 +427,32 @@ fn wrapped(text: &str, width: u16) -> Vec<Line<'static>> {
     wrap(text, width).into_iter().map(Line::from).collect()
 }
 
-/// Breaks text anywhere, as Chinese allows, except before punctuation. The
-/// wrapping in ratatui only breaks at spaces, which are rare in Chinese.
+/// Breaks text at spaces and between Chinese characters, but not before
+/// punctuation. The wrapping in ratatui only breaks at spaces, which are rare
+/// in Chinese.
 fn wrap(text: &str, width: u16) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    let mut used = 0;
+    let width_of = |c: char| c.width().unwrap_or(0);
+    let mut lines = Vec::new();
+    let mut line: Vec<char> = Vec::new();
     for c in text.chars() {
-        let char_width = c.width().unwrap_or(0) as u16;
-        if used + char_width > width && used > 0 {
-            let mut next = String::new();
-            if let Some(line) = lines.last_mut()
-                && "，。、：".contains(c)
-            {
-                next.extend(line.pop());
-            }
-            used = next.chars().filter_map(|c| c.width()).sum::<usize>() as u16;
-            lines.push(next);
+        line.push(c);
+        let used: usize = line.iter().copied().map(width_of).sum();
+        if used <= usize::from(width) || line.len() == 1 {
+            continue;
         }
-        if let Some(line) = lines.last_mut()
-            && !(line.is_empty() && c == ' ')
-        {
-            line.push(c);
-            used += char_width;
-        }
+        let can_break = |&at: &usize| {
+            let (before, after) = (line[at - 1], line[at]);
+            before == ' '
+                || after == ' '
+                || (width_of(before) == 2 || width_of(after) == 2)
+                    && !"，。、：；）”".contains(after)
+        };
+        let last = line.len() - 1;
+        let rest = line.split_off((1..=last).rev().find(can_break).unwrap_or(last));
+        lines.push(line.iter().collect::<String>().trim_end().to_owned());
+        line = rest.into_iter().skip_while(|&c| c == ' ').collect();
     }
+    lines.push(line.into_iter().collect());
     lines
 }
 
@@ -409,8 +469,12 @@ mod tests {
     const X_WING: &str =
         "..3.9..8.95.4.81...2..63495.7.8.49....29.675...9.........68952.295347861.6...13.9";
 
+    fn app_in(lang: Lang) -> App {
+        App::new(Game::new(X_WING.parse().unwrap()), lang)
+    }
+
     fn app() -> App {
-        App::new(Game::new(X_WING.parse().unwrap()))
+        app_in(Lang::Chinese)
     }
 
     fn render(app: &App, width: u16, height: u16) -> Buffer {
@@ -511,15 +575,51 @@ mod tests {
 
     #[test]
     fn every_page_of_the_guide_fits() {
-        for (width, height) in [(80, 24), (40, 24)] {
-            let mut app = app();
-            for (page, shown) in PAGES.iter().enumerate() {
-                app.panel = Panel::Guide(page);
-                let screen = text(&render(&app, width, height));
-                assert!(screen.contains(shown.title), "{screen}");
-                assert!(screen.contains("回到棋盘"), "{screen}");
+        for lang in [Lang::Chinese, Lang::English] {
+            for (width, height) in [(80, 24), (40, 24)] {
+                let mut app = app_in(lang);
+                for page in 0..PAGES {
+                    app.panel = Panel::Guide(page);
+                    let screen = text(&render(&app, width, height));
+                    assert!(screen.contains(guide_page(page, lang).title), "{screen}");
+                    let back = lang.pick("回到棋盘", "Back to the board");
+                    assert!(screen.contains(back), "{screen}");
+                }
             }
         }
+    }
+
+    #[test]
+    fn nothing_is_left_in_chinese_in_english() {
+        let is_chinese = |c| ('\u{3000}'..='\u{9fff}').contains(&c) || "，：（）“”".contains(c);
+        for keys in ["", "n1", "1n2", "g", "t", "?", "?\n", "1?", "1"] {
+            let mut app = app_in(Lang::English);
+            app.cursor = Position::new(0, 0).unwrap();
+            for key in keys.chars() {
+                let code = match key {
+                    '\n' => KeyCode::Enter,
+                    key => KeyCode::Char(key),
+                };
+                app.on_key(KeyEvent::from(code));
+            }
+            for (width, height) in [(80, 24), (100, 40), (28, 10)] {
+                let screen = text(&render(&app, width, height));
+                assert!(!screen.contains(is_chinese), "{screen}");
+            }
+        }
+    }
+
+    #[test]
+    fn hints_are_explained_in_english() {
+        let mut app = app_in(Lang::English);
+        app.on_key(KeyEvent::from(KeyCode::Char('?')));
+        let screen = text(&render(&app, 80, 24));
+        assert!(screen.contains("X-wing  Step 1 of 2"), "{screen}");
+        assert!(
+            screen.contains("In row 2 and row 4, 2 can only go"),
+            "{screen}"
+        );
+        assert!(screen.contains("Not 2 in row 1, column 9"), "{screen}");
     }
 
     #[test]
@@ -543,5 +643,9 @@ mod tests {
         assert_eq!(wrap("一二三，四", 6), ["一二", "三，四"]);
         assert_eq!(wrap("一 二", 2), ["一", "二"]);
         assert_eq!(wrap("一", 1), ["一"]);
+        assert_eq!(wrap("one two three", 8), ["one two", "three"]);
+        assert_eq!(wrap("one two", 3), ["one", "two"]);
+        assert_eq!(wrap("abcdef", 4), ["abcd", "ef"]);
+        assert_eq!(wrap("", 4), [""]);
     }
 }

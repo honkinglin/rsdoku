@@ -4,8 +4,10 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use rsdoku_core::{Difficulty, Digit, DigitSet, Game, MoveError, Position, Step, next_placement};
 
 use crate::guide::PAGES;
+use crate::lang::Lang;
 
 pub struct App {
+    pub lang: Lang,
     pub game: Game,
     pub difficulty: Difficulty,
     pub cursor: Position,
@@ -42,8 +44,9 @@ pub enum Action {
 }
 
 impl App {
-    pub fn new(game: Game) -> Self {
+    pub fn new(game: Game, lang: Lang) -> Self {
         Self {
+            lang,
             difficulty: Difficulty::of(game.givens()),
             cursor: Position::from_index(40).expect("the center is on the board"),
             notes_mode: false,
@@ -56,7 +59,7 @@ impl App {
 
     /// Replaces the game with a new one.
     pub fn start(&mut self, game: Game) {
-        *self = Self::new(game);
+        *self = Self::new(game, self.lang);
     }
 
     pub fn on_key(&mut self, key: KeyEvent) -> Action {
@@ -120,12 +123,12 @@ impl App {
             KeyCode::Left | KeyCode::Up | KeyCode::PageUp => Panel::Guide(page.saturating_sub(1)),
             KeyCode::Esc | KeyCode::Char('t' | 'q') => Panel::Keys,
             // Enter goes through all pages and then back to the game.
-            KeyCode::Enter | KeyCode::Char(' ') if page + 1 == PAGES.len() => Panel::Keys,
+            KeyCode::Enter | KeyCode::Char(' ') if page + 1 == PAGES => Panel::Keys,
             KeyCode::Enter
             | KeyCode::Char(' ')
             | KeyCode::Right
             | KeyCode::Down
-            | KeyCode::PageDown => Panel::Guide((page + 1).min(PAGES.len() - 1)),
+            | KeyCode::PageDown => Panel::Guide((page + 1).min(PAGES - 1)),
             _ => Panel::Guide(page),
         };
         Action::None
@@ -157,11 +160,17 @@ impl App {
                 Action::Save
             }
             Err(error) => {
-                self.message = match error {
-                    MoveError::FilledCell => "先擦除这个数字，再记笔记",
-                    _ => "这是题目给出的数字，不能改",
-                }
-                .to_owned();
+                let (chinese, english) = match error {
+                    MoveError::FilledCell => (
+                        "先擦除这个数字，再记笔记",
+                        "Erase the digit before adding notes",
+                    ),
+                    _ => (
+                        "这是题目给出的数字，不能改",
+                        "This digit is part of the puzzle",
+                    ),
+                };
+                self.message = self.lang.pick(chinese, english).to_owned();
                 Action::None
             }
         }
@@ -183,11 +192,21 @@ impl App {
         self.mistakes = self.game.mistakes();
         if !self.mistakes.is_empty() {
             let count = self.mistakes.len();
-            self.message = format!("有 {count} 个数字填错了，先改正括号里的");
+            self.message = match (self.lang, count) {
+                (Lang::Chinese, _) => format!("有 {count} 个数字填错了，先改正括号里的"),
+                (Lang::English, 1) => "The digit in brackets is wrong. Fix it first.".to_owned(),
+                (Lang::English, _) => {
+                    format!("The {count} digits in brackets are wrong. Fix them first.")
+                }
+            };
         } else if let Some(steps) = next_placement(self.game.board()) {
             self.panel = Panel::Hint { steps, index: 0 };
         } else {
-            self.message = "这道题的下一步太难，提示讲不了".to_owned();
+            let message = self.lang.pick(
+                "这道题的下一步太难，提示讲不了",
+                "The next step is too hard for the hints to explain",
+            );
+            self.message = message.to_owned();
         }
     }
 
@@ -252,7 +271,10 @@ mod tests {
     use super::*;
 
     fn app(difficulty: Difficulty) -> App {
-        App::new(Game::new(*Puzzle::generate(1, difficulty).givens()))
+        App::new(
+            Game::new(*Puzzle::generate(1, difficulty).givens()),
+            Lang::Chinese,
+        )
     }
 
     fn press(app: &mut App, code: KeyCode) -> Action {
@@ -370,7 +392,7 @@ mod tests {
         let (cursor, before) = (app.cursor, app.game.save());
         type_keys(&mut app, "t5");
         press(&mut app, KeyCode::Left);
-        for page in 0..PAGES.len() {
+        for page in 0..PAGES {
             assert!(matches!(app.panel, Panel::Guide(shown) if shown == page));
             press(&mut app, KeyCode::Enter);
         }

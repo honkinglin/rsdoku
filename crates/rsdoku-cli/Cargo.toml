@@ -16,6 +16,7 @@ dirs = "7.0"
 getrandom = "0.4"
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "layout-cache"] }
 rsdoku-core = { path = "../rsdoku-core" }
+sys-locale = "0.3"
 unicode-width = "0.2"
 
 [dev-dependencies]

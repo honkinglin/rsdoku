@@ -1,4 +1,5 @@
 import { Game } from "../wasm/rsdoku_wasm.js";
+import { pick } from "./language";
 
 const PREFIX = "#puzzle=";
 
@@ -30,7 +31,11 @@ export function takeLinkedPuzzle(): Game | "none" | "invalid" {
 export async function share(link: string): Promise<string> {
   if ("share" in navigator && matchMedia("(pointer: coarse)").matches) {
     try {
-      await navigator.share({ title: "数独", text: "来做这道数独", url: link });
+      await navigator.share({
+        title: pick("数独", "Sudoku"),
+        text: pick("来做这道数独", "Can you solve this Sudoku?"),
+        url: link,
+      });
       return "";
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return "";
@@ -39,9 +44,9 @@ export async function share(link: string): Promise<string> {
   }
   try {
     await navigator.clipboard.writeText(link);
-    return "链接已复制，打开就是这道题";
+    return pick("链接已复制，打开就是这道题", "Link copied. It opens this puzzle.");
   } catch {
-    prompt("复制这个链接", link);
+    prompt(pick("复制这个链接", "Copy this link"), link);
     return "";
   }
 }

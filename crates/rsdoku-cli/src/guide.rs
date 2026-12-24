@@ -1,11 +1,20 @@
 //! Teaches the rules and techniques, a page at a time.
 
+use crate::lang::Lang;
+
 pub struct Page {
     pub title: &'static str,
     pub paragraphs: &'static [&'static str],
 }
 
-pub const PAGES: &[Page] = &[
+/// How many pages there are, in either language.
+pub const PAGES: usize = CHINESE.len();
+
+pub fn page(index: usize, lang: Lang) -> &'static Page {
+    &lang.pick(CHINESE, ENGLISH)[index]
+}
+
+const CHINESE: &[Page] = &[
     Page {
         title: "规则",
         paragraphs: &[
@@ -62,3 +71,64 @@ pub const PAGES: &[Page] = &[
         ],
     },
 ];
+
+const ENGLISH: &[Page] = &[
+    Page {
+        title: "Rules",
+        paragraphs: &[
+            "The board has 9 rows and 9 columns. Thick lines divide it into 9 boxes of 3x3.",
+            "Fill in the empty cells so that every row, column and box has each digit from 1 to 9 exactly once.",
+            "Every puzzle here has one solution, which you can reach by logic alone.",
+        ],
+    },
+    Page {
+        title: "Where to start",
+        paragraphs: &[
+            "Look at the fullest rows, columns and boxes first.",
+            "Move to a digit to highlight its copies and see where else it can go.",
+            "Fill in a digit only when you are sure. If not, press n and note what is possible.",
+            "If you are stuck, press ? and the next step is explained.",
+        ],
+    },
+    Page {
+        title: "Hidden single (easy puzzles)",
+        paragraphs: &[
+            "Follow one digit and see where it can still go in a box.",
+            "Cells with that digit in their row or column are out. If one cell is left, that is the place.",
+            "Rows and columns work the same way.",
+        ],
+    },
+    Page {
+        title: "Naked single (normal puzzles)",
+        paragraphs: &[
+            "Look at one empty cell and cross off every digit already in its row, column or box.",
+            "If one digit is left, fill it in.",
+        ],
+    },
+    Page {
+        title: "Locked candidates (hard puzzles)",
+        paragraphs: &[
+            "If the only places for a digit in a row are all in the same box, you can rule it out in the rest of that box.",
+            "The same goes for columns, and the other way round, from a box to a row or column.",
+        ],
+    },
+    Page {
+        title: "Pairs and triples (hard puzzles)",
+        paragraphs: &[
+            "Naked: if two cells in a box can only hold the same two digits, rule those digits out in the rest of the box.",
+            "Hidden: if two digits can only go in the same two cells of a box, nothing else can go there.",
+            "Rows and columns work the same way, and so do three digits in three cells.",
+        ],
+    },
+    Page {
+        title: "X-wing (hard puzzles)",
+        paragraphs: &[
+            "A digit has two places left in each of two rows, in the same two columns.",
+            "The four cells form a rectangle, and the digit takes two opposite corners. Rule it out in the rest of both columns.",
+            "Rows and columns can swap roles.",
+        ],
+    },
+];
+
+// Fails to compile if a page is missing in one language.
+const _: () = assert!(CHINESE.len() == ENGLISH.len());

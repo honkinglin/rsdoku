@@ -7,11 +7,10 @@ hints that explain their reasoning.
 
 **[Play it online](https://honkinglin.github.io/rsdoku/)** or
 **[download the terminal version](https://github.com/honkinglin/rsdoku/releases/latest)**
-(the interface is in Chinese)
 
 <p>
-  <img src="docs/hint.png" width="68%" alt="A hint explains an X-wing and marks it on the board">
-  <img src="docs/mobile.png" width="28%" alt="The game on a phone">
+  <img src="docs/hint.en.png" width="68%" alt="A hint explains an X-wing and marks it on the board">
+  <img src="docs/mobile.en.png" width="28%" alt="The game on a phone">
 </p>
 
 - **Hints that teach.** Each one names the technique, explains it step by step
@@ -25,6 +24,7 @@ hints that explain their reasoning.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+- **English and Chinese**, following the language of your system.
 
 ## In the terminal
 
@@ -41,7 +41,7 @@ cargo install --git https://github.com/honkinglin/rsdoku rsdoku-cli
 rsdoku
 ```
 
-The keys are listed beside the board, in Chinese like the rest of the interface:
+The keys are listed beside the board:
 
 | Key | Action |
 | --- | --- |
@@ -56,7 +56,9 @@ The keys are listed beside the board, in Chinese like the rest of the interface:
 | `q` | Quit |
 
 The board grows if the window has at least 92 columns and 39 rows. The game is
-saved in your user data folder, or in the file given with `--file`.
+saved in your user data folder, or in the file given with `--file`. Use `--lang en` or
+`--lang zh` to choose the language. The 0.1.0 download is in Chinese only; until
+the next release, install with Cargo for English.
 
 ## Repository
 

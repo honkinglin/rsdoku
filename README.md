@@ -15,6 +15,8 @@ Chinese)
 
 - **Hints that teach.** Each one names the technique, explains it step by step
   and marks it on the board.
+- **A guide for beginners.** It covers the rules and each technique, with worked
+  examples in the browser.
 - **No guessing.** Every puzzle has one solution that logic alone can reach, and
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links**, in the browser. Everyone gets the same puzzle each
@@ -42,6 +44,7 @@ The keys are listed beside the board, in Chinese like the rest of the interface:
 | `n` | Switch between digits and notes |
 | `u` / `r` | Undo / redo |
 | `?` | Hint |
+| `t` | Rules and techniques |
 | `g` | New game |
 | `q` | Quit |
 
@@ -107,6 +110,17 @@ changing it.
 
 Pushing to `main` publishes the web game to GitHub Pages once CI passes. In a
 new repository, first set Settings > Pages > Source to "GitHub Actions".
+
+## Releasing
+
+1. Set the new version in `Cargo.toml` and run `cargo check` to update
+   `Cargo.lock`.
+2. Add a section named after the version to `CHANGELOG.md`.
+3. Once that is on `main` and CI has passed, push a tag such as `v0.1.0`.
+
+The Release workflow then builds the terminal version for macOS, Linux and
+Windows, and publishes it on GitHub. Run the workflow by hand to rehearse the
+builds without publishing anything.
 
 ## Acknowledgements
 

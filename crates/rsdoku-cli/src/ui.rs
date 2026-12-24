@@ -9,6 +9,7 @@ use rsdoku_core::{Difficulty, DigitSet, Position};
 use unicode_width::UnicodeWidthChar;
 
 use crate::app::{App, Panel};
+use crate::guide::PAGES;
 use crate::hint::{explain, name_digits, name_technique};
 
 const PANEL_WIDTH: u16 = 34;
@@ -80,6 +81,12 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 
     let beside = area.width >= width + GAP + PANEL_WIDTH;
+    if !beside && matches!(app.panel, Panel::Guide(_)) {
+        // It would not fit below the board, and is not about it.
+        let lines = panel_lines(app, area.width);
+        draw_lines(frame.buffer_mut(), area, lines);
+        return;
+    }
     let total_width = if beside {
         width + GAP + PANEL_WIDTH
     } else {
@@ -280,6 +287,27 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                 );
             }
         }
+        Panel::Guide(page) => {
+            let shown = &PAGES[*page];
+            lines.push(format!("玩法 {}/{}", page + 1, PAGES.len()).dim().into());
+            lines.push(shown.title.bold().into());
+            for paragraph in shown.paragraphs {
+                lines.push(Line::default());
+                lines.extend(wrapped(paragraph, width));
+            }
+            lines.push(Line::default());
+            let is_last = page + 1 == PAGES.len();
+            lines.push(key_line(
+                "回车",
+                if is_last { "回到棋盘" } else { "下一页" },
+            ));
+            if *page > 0 {
+                lines.push(key_line("←", "上一页"));
+            }
+            if !is_last {
+                lines.push(key_line("Esc", "回到棋盘"));
+            }
+        }
         Panel::NewGame => {
             lines.push("开始新游戏".bold().into());
             lines.push(Line::default());
@@ -314,6 +342,7 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             lines.push(key_line("n", "切换笔记"));
             lines.push(key_line("u / r", "撤销 / 重做"));
             lines.push(key_line("?", "提示"));
+            lines.push(key_line("t", "玩法和技巧"));
             lines.push(key_line("g", "新游戏"));
             lines.push(key_line("q", "退出，进度会保存"));
         }
@@ -481,8 +510,21 @@ mod tests {
     }
 
     #[test]
+    fn every_page_of_the_guide_fits() {
+        for (width, height) in [(80, 24), (40, 24)] {
+            let mut app = app();
+            for (page, shown) in PAGES.iter().enumerate() {
+                app.panel = Panel::Guide(page);
+                let screen = text(&render(&app, width, height));
+                assert!(screen.contains(shown.title), "{screen}");
+                assert!(screen.contains("回到棋盘"), "{screen}");
+            }
+        }
+    }
+
+    #[test]
     fn any_window_size_is_safe() {
-        for key in ['u', 'g', '?'] {
+        for key in ['u', 'g', '?', 't'] {
             let mut app = app();
             app.on_key(KeyEvent::from(KeyCode::Char(key)));
             for width in (1..100).step_by(3) {

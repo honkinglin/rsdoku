@@ -1,6 +1,7 @@
 //! Sudoku in the terminal.
 
 mod app;
+mod guide;
 mod hint;
 mod save;
 mod ui;
@@ -87,7 +88,11 @@ fn play(file: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
 
     let app = match saved {
         Saved::Game(game) => App::new(*game),
-        Saved::Nothing => App::new(new_game(Difficulty::Easy)?),
+        Saved::Nothing => {
+            let mut app = App::new(new_game(Difficulty::Easy)?);
+            app.message = "第一次玩数独？按 t 看看玩法".to_owned();
+            app
+        }
         Saved::Damaged(kept) => {
             let mut app = App::new(new_game(Difficulty::Easy)?);
             app.message = format!("上次的进度读不出来，已移到 {}", kept.display());

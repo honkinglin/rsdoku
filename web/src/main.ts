@@ -3,6 +3,8 @@ import "@fontsource/patrick-hand/latin-400.css";
 import "./style.css";
 import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
 import { dailyPuzzle, nameDate, today } from "./daily";
+import { buildGrid, hintNotes, noteElement } from "./grid";
+import { fillGuide } from "./guide";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { type Session, lastSlot, restore, store } from "./storage";
@@ -15,6 +17,7 @@ const LEVELS: Record<Difficulty, string> = {
 const LEVEL_ORDER = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CENTER = 40;
+const WELCOME = "第一次玩？先看看“玩法”";
 
 function element<T extends Element = HTMLElement>(id: string): T {
   const found = document.querySelector<T>(`#${id}`);
@@ -32,6 +35,7 @@ const hintButton = element<HTMLButtonElement>("hint");
 const hintPanel = element("hint-panel");
 const hintNext = element<HTMLButtonElement>("hint-next");
 const newDialog = element<HTMLDialogElement>("new-dialog");
+const guide = element<HTMLDialogElement>("guide");
 const linkDialog = element<HTMLDialogElement>("link-dialog");
 
 let session: Session;
@@ -49,19 +53,13 @@ const cells = buildBoard();
 const digitKeys = buildKeypad();
 
 function buildBoard(): HTMLElement[] {
-  return Array.from({ length: 9 }, (_, row) => {
-    const rowElement = document.createElement("div");
-    rowElement.setAttribute("role", "row");
-    board.append(rowElement);
-    return Array.from({ length: 9 }, (_, col) => {
-      const cell = document.createElement("div");
-      cell.setAttribute("role", "gridcell");
-      cell.className = "cell";
-      cell.addEventListener("click", () => select(row * 9 + col));
-      rowElement.append(cell);
-      return cell;
-    });
-  }).flat();
+  const cells = buildGrid(board);
+  for (const row of board.children) row.setAttribute("role", "row");
+  cells.forEach((cell, index) => {
+    cell.setAttribute("role", "gridcell");
+    cell.addEventListener("click", () => select(index));
+  });
+  return cells;
 }
 
 function buildKeypad(): HTMLButtonElement[] {
@@ -136,7 +134,7 @@ function openNew(level: Difficulty, message?: string) {
 function openFree() {
   const saved = restore("free");
   if (typeof saved === "object") open(saved);
-  else openNew(Difficulty.Easy, saved === "unreadable" ? "上次的进度读不出来，已开始新的一局" : "");
+  else openNew(Difficulty.Easy, saved === "unreadable" ? "上次的进度读不出来，已开始新的一局" : WELCOME);
 }
 
 function openDaily() {
@@ -210,6 +208,13 @@ function onNewChoice(choice: string) {
   if (level !== undefined) openNew(level);
   else if (choice === "daily") openDaily();
   else if (choice === "back") openFree();
+}
+
+function showGuide() {
+  if (!guide.querySelector(".diagram")) {
+    fillGuide(element("guide-rules"), element("guide-lessons"));
+  }
+  guide.showModal();
 }
 
 function showHint() {
@@ -325,21 +330,6 @@ function renderHintPanel() {
   hintNext.textContent = isLast ? `填上 ${digitsIn(step.digits).join("")}` : "下一步";
 }
 
-/** The candidates a hint step is about, with those it rules out struck off. */
-function hintNotes(step: HintStep, index: number): HTMLElement[] {
-  const pattern = digitsIn(step.pattern[index] ?? 0).map((digit) => noteElement(digit));
-  const removed = digitsIn(step.removed[index] ?? 0).map((digit) => noteElement(digit, "removed"));
-  return [...pattern, ...removed];
-}
-
-function noteElement(digit: number, kind = "kept"): HTMLElement {
-  const note = document.createElement(kind === "removed" ? "s" : "span");
-  note.className = "note";
-  note.textContent = String(digit);
-  note.style.gridArea = `${Math.ceil(digit / 3)} / ${((digit - 1) % 3) + 1}`;
-  return note;
-}
-
 function describe(
   index: number,
   digit: number,
@@ -407,6 +397,7 @@ async function main() {
   element("share").addEventListener("click", async () => {
     status.textContent = await share(linkTo(session.game));
   });
+  element("help").addEventListener("click", showGuide);
   element("new").addEventListener("click", showNewDialog);
   onChoice(newDialog, onNewChoice);
   onChoice(linkDialog, onLinkChoice);

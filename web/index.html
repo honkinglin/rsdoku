@@ -14,6 +14,7 @@
       <header>
         <h1>数独</h1>
         <p class="level"><span id="level-label"></span> <span id="level"></span></p>
+        <button id="help" type="button">玩法</button>
         <button id="new" type="button">新游戏</button>
       </header>
 
@@ -59,6 +60,43 @@
         </div>
         <button value="" class="quiet">继续这局</button>
       </form>
+    </dialog>
+
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog">
+        <h2 id="guide-title">数独怎么玩</h2>
+        <button>关闭</button>
+      </form>
+
+      <section id="guide-rules" class="lesson">
+        <div>
+          <h3>规则</h3>
+          <p>
+            棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。把空格填满，让每一行、每一列、每一宫里，1
+            到 9 都正好各出现一次。
+          </p>
+          <p>黑色的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
+        </div>
+      </section>
+
+      <section>
+        <h3>从哪里开始</h3>
+        <ol>
+          <li>先看数字最多的行、列或宫，空格少，最容易看出缺什么。</li>
+          <li>点一个已有的数字，相同的数字会变黄，方便看它还能填在哪里。</li>
+          <li>有把握才填。拿不准就打开“笔记”，在格子里记下可能的数字，排除一个擦一个。</li>
+          <li>填好一个数字后，再看看它的同行、同列和同宫，常常又能推出下一个。</li>
+          <li>卡住了就点“提示”，它会讲出下一步的理由。有数字填错时，会先圈出来。</li>
+        </ol>
+        <p>这里的每道题都只有一个解，靠推理就能做完，不需要猜。</p>
+      </section>
+
+      <section id="guide-lessons">
+        <h3>解题技巧</h3>
+        <p>
+          从易到难排列，先学会前两种就能做完简单题和普通题。图里的蓝格是关键的格子，小数字是候选，红笔划掉的是可以排除的。排除之后，往往就能用前两种技巧填出数字。
+        </p>
+      </section>
     </dialog>
 
     <dialog id="link-dialog" aria-labelledby="link-title">

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import examples from "../src/examples.json" with { type: "json" };
 import { Difficulty, Game, MoveResult, Technique, initSync } from "../wasm/rsdoku_wasm.js";
 
 initSync({
@@ -99,5 +100,12 @@ test("a puzzle can be passed on without its progress", () => {
 test("puzzles without exactly one solution are rejected", () => {
   for (const text of ["", "0".repeat(81), "55" + "0".repeat(79), "x".repeat(81)]) {
     assert.throws(() => Game.fromPuzzle(text));
+  }
+});
+
+test("every example in the guide starts with its technique", () => {
+  for (const [name, puzzle] of Object.entries(examples)) {
+    const [step] = Game.fromPuzzle(puzzle).hint();
+    assert.equal(Technique[step.technique], name);
   }
 });

@@ -3,6 +3,8 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use rsdoku_core::{Difficulty, Digit, DigitSet, Game, MoveError, Position, Step, next_placement};
 
+use crate::guide::PAGES;
+
 pub struct App {
     pub game: Game,
     pub difficulty: Difficulty,
@@ -19,6 +21,8 @@ pub struct App {
 pub enum Panel {
     Keys,
     NewGame,
+    /// The page of the guide on display.
+    Guide(usize),
     /// The steps being explained and which one is showing.
     Hint {
         steps: Vec<Step>,
@@ -67,6 +71,7 @@ impl App {
         }
         match self.panel {
             Panel::NewGame => return self.on_new_game_key(key.code),
+            Panel::Guide(page) => return self.on_guide_key(key.code, page),
             Panel::Hint { .. } => match key.code {
                 KeyCode::Enter | KeyCode::Char(' ' | '?') => return self.advance_hint(),
                 // Any other key puts the hint away and does its usual job.
@@ -89,6 +94,7 @@ impl App {
             KeyCode::Char('u') => return self.travel(Game::undo),
             KeyCode::Char('r') => return self.travel(Game::redo),
             KeyCode::Char('?') => self.show_hint(),
+            KeyCode::Char('t') => self.panel = Panel::Guide(0),
             KeyCode::Char('g') => self.panel = Panel::NewGame,
             KeyCode::Char('q') => return Action::Quit,
             _ => {}
@@ -107,6 +113,22 @@ impl App {
             }
             _ => Action::None,
         }
+    }
+
+    fn on_guide_key(&mut self, code: KeyCode, page: usize) -> Action {
+        self.panel = match code {
+            KeyCode::Left | KeyCode::Up | KeyCode::PageUp => Panel::Guide(page.saturating_sub(1)),
+            KeyCode::Esc | KeyCode::Char('t' | 'q') => Panel::Keys,
+            // Enter goes through all pages and then back to the game.
+            KeyCode::Enter | KeyCode::Char(' ') if page + 1 == PAGES.len() => Panel::Keys,
+            KeyCode::Enter
+            | KeyCode::Char(' ')
+            | KeyCode::Right
+            | KeyCode::Down
+            | KeyCode::PageDown => Panel::Guide((page + 1).min(PAGES.len() - 1)),
+            _ => Panel::Guide(page),
+        };
+        Action::None
     }
 
     fn move_cursor(&mut self, rows: isize, cols: isize) {
@@ -340,6 +362,22 @@ mod tests {
         assert_eq!(press(&mut app, KeyCode::Esc), Action::None);
         assert!(app.hint_step().is_none());
         assert_eq!(app.game.save(), before);
+    }
+
+    #[test]
+    fn the_guide_can_be_read_through_or_left() {
+        let mut app = app(Difficulty::Easy);
+        let (cursor, before) = (app.cursor, app.game.save());
+        type_keys(&mut app, "t5");
+        press(&mut app, KeyCode::Left);
+        for page in 0..PAGES.len() {
+            assert!(matches!(app.panel, Panel::Guide(shown) if shown == page));
+            press(&mut app, KeyCode::Enter);
+        }
+        assert!(matches!(app.panel, Panel::Keys));
+        type_keys(&mut app, "tq");
+        assert!(matches!(app.panel, Panel::Keys));
+        assert_eq!((app.cursor, app.game.save()), (cursor, before));
     }
 
     #[test]

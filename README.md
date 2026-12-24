@@ -9,8 +9,8 @@ explain their reasoning.
 Chinese)
 
 <p>
-  <img src="docs/hint.png" width="560" alt="A hint explains an X-wing and marks it on the board">
-  <img src="docs/mobile.png" width="215" alt="The game on a phone">
+  <img src="docs/hint.png" width="68%" alt="A hint explains an X-wing and marks it on the board">
+  <img src="docs/mobile.png" width="28%" alt="The game on a phone">
 </p>
 
 - **Hints that teach.** Each one names the technique, explains it step by step

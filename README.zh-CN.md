@@ -7,8 +7,8 @@
 **[在线试玩](https://honkinglin.github.io/rsdoku/)**
 
 <p>
-  <img src="docs/hint.png" width="560" alt="提示讲解 X-Wing，并在棋盘上标出来">
-  <img src="docs/mobile.png" width="215" alt="手机上的界面">
+  <img src="docs/hint.png" width="68%" alt="提示讲解 X-Wing，并在棋盘上标出来">
+  <img src="docs/mobile.png" width="28%" alt="手机上的界面">
 </p>
 
 - **提示会教你解题**：说出用到的技巧，分步讲解，并在棋盘上标出来。

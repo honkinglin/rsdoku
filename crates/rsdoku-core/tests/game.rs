@@ -49,6 +49,55 @@ fn placing_a_digit_clears_notes_and_undo_restores_them() {
 }
 
 #[test]
+fn placing_a_digit_removes_it_from_the_notes_it_rules_out() {
+    let mut game = game();
+    let (row, col, in_box, other) = (pos(4, 0), pos(0, 4), pos(3, 3), pos(8, 8));
+    for cell in [row, col, in_box, other] {
+        game.toggle_note(cell, digit(1)).unwrap();
+        game.toggle_note(cell, digit(2)).unwrap();
+    }
+    let before = snapshot(&game);
+
+    game.place(pos(4, 4), digit(1)).unwrap();
+    let only_two: DigitSet = [digit(2)].into_iter().collect();
+    for cell in [row, col, in_box] {
+        assert_eq!(game.notes(cell), only_two);
+    }
+    assert_eq!(game.notes(other).len(), 2);
+
+    let after = snapshot(&game);
+    assert_eq!(game.undo(), Some(pos(4, 4)));
+    assert_eq!(snapshot(&game), before);
+    assert_eq!(game.redo(), Some(pos(4, 4)));
+    assert_eq!(snapshot(&game), after);
+}
+
+#[test]
+fn filling_notes_keeps_those_of_the_player() {
+    let puzzle = Puzzle::generate(7, Difficulty::Hard);
+    let mut game = Game::new(*puzzle.givens());
+    let empty = |pos: &Position| puzzle.givens().get(*pos).is_none();
+    let own = Position::all().find(empty).unwrap();
+    game.toggle_note(own, digit(1)).unwrap();
+    let before = snapshot(&game);
+
+    game.fill_notes();
+    assert_eq!(game.notes(own).len(), 1);
+    for pos in Position::all().filter(empty).filter(|&pos| pos != own) {
+        assert_eq!(game.notes(pos), game.board().candidates(pos));
+        assert!(
+            game.notes(pos)
+                .contains(puzzle.solution().get(pos).unwrap())
+        );
+    }
+
+    // Nothing is left to fill, so this is not a move.
+    game.fill_notes();
+    assert!(game.undo().is_some());
+    assert_eq!(snapshot(&game), before);
+}
+
+#[test]
 fn a_new_move_discards_redo_history() {
     let mut game = game();
     game.place(pos(1, 1), digit(1)).unwrap();
@@ -126,6 +175,25 @@ fn saves_from_this_version_stay_readable() {
 }
 
 #[test]
+fn moves_that_change_several_cells_are_saved_as_one() {
+    let mut game = game();
+    game.toggle_note(pos(1, 1), digit(3)).unwrap();
+    game.toggle_note(pos(1, 2), digit(3)).unwrap();
+    game.place(pos(1, 1), digit(3)).unwrap();
+    let save = format!("rsdoku1 5{} 0 10?3 11?3 10=3+11?", ".".repeat(80));
+    assert_eq!(game.save(), save);
+    assert_eq!(Game::load(&save).unwrap().save(), save);
+}
+
+#[test]
+fn old_saves_keep_notes_that_would_now_be_removed() {
+    let save = format!("rsdoku1 5{} 0 11?3 10=3", ".".repeat(80));
+    let game = Game::load(&save).unwrap();
+    assert!(game.notes(pos(1, 2)).contains(digit(3)));
+    assert_eq!(game.save(), save);
+}
+
+#[test]
 fn damaged_saves_are_rejected() {
     let givens = format!("5{}", ".".repeat(80));
     for text in ["", "rsdoku2", "hello world"] {
@@ -144,6 +212,8 @@ fn damaged_saves_are_rejected() {
         format!("{givens} 0 1="),
         format!("{givens} 0 1?x"),
         format!("{givens} 0 1"),
+        format!("{givens} 0 1=1+"),
+        format!("{givens} 0 1=1+0=1"),
     ] {
         let text = format!("rsdoku1 {rest}");
         assert_eq!(Game::load(&text).unwrap_err(), LoadError::Corrupt, "{text}");
@@ -161,13 +231,13 @@ fn snapshot(game: &Game) -> Snapshot {
 
 proptest! {
     #[test]
-    fn loading_never_panics(text in "rsdoku1 [5.]{81} [0-3]( [0-9]{1,2}[=?][0-9]{0,3}){0,5}") {
+    fn loading_never_panics(text in "rsdoku1 [5.]{81} [0-3]([ +][0-9]{1,2}[=?][0-9]{0,3}){0,5}") {
         let _ = Game::load(&text);
     }
 
     #[test]
     fn save_and_load_keep_the_board_and_whole_history(
-        moves in prop::collection::vec((0..4u8, 0..6usize, 1..=3u8), 0..60)
+        moves in prop::collection::vec((0..5u8, 0..6usize, 1..=3u8), 0..60)
     ) {
         let mut game = game();
         for (kind, index, value) in moves {
@@ -176,6 +246,7 @@ proptest! {
                 0 => game.place(cell, digit(value)),
                 1 => game.erase(cell),
                 2 => game.toggle_note(cell, digit(value)),
+                3 => { game.fill_notes(); Ok(()) }
                 _ => { game.undo(); Ok(()) }
             };
         }
@@ -196,7 +267,7 @@ proptest! {
     #[test]
     fn undo_and_redo_retrace_every_move(
         // Few cells and digits, so that moves often hit the same cell.
-        moves in prop::collection::vec((0..3u8, 0..6usize, 1..=3u8), 0..60)
+        moves in prop::collection::vec((0..4u8, 0..6usize, 1..=3u8), 0..60)
     ) {
         let mut game = game();
         let mut history = vec![snapshot(&game)];
@@ -205,7 +276,8 @@ proptest! {
             let _ = match kind {
                 0 => game.place(cell, digit(value)),
                 1 => game.erase(cell),
-                _ => game.toggle_note(cell, digit(value)),
+                2 => game.toggle_note(cell, digit(value)),
+                _ => { game.fill_notes(); Ok(()) }
             };
             let now = snapshot(&game);
             if history.last() != Some(&now) {

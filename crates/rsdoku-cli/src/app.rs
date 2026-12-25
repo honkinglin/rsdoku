@@ -94,6 +94,10 @@ impl App {
                 return self.finish_move(result);
             }
             KeyCode::Char('n') => self.notes_mode = !self.notes_mode,
+            KeyCode::Char('f') => {
+                self.game.fill_notes();
+                return self.finish_move(Ok(()));
+            }
             KeyCode::Char('u') => return self.travel(Game::undo),
             KeyCode::Char('r') => return self.travel(Game::redo),
             KeyCode::Char('?') => self.show_hint(),
@@ -328,6 +332,16 @@ mod tests {
         assert_eq!(app.game.board().get(cell), Digit::new(5));
         type_keys(&mut app, "x");
         assert_eq!(app.game.board().get(cell), None);
+    }
+
+    #[test]
+    fn filling_notes_is_one_move() {
+        let mut app = app(Difficulty::Easy);
+        let cell = go_to_empty_cell(&mut app);
+        assert_eq!(press(&mut app, KeyCode::Char('f')), Action::Save);
+        assert_eq!(app.game.notes(cell), app.game.board().candidates(cell));
+        type_keys(&mut app, "u");
+        assert!(!app.game.can_undo());
     }
 
     #[test]

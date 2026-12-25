@@ -169,7 +169,14 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
                 Some(_) => app.hint_candidates(pos),
                 None => (app.game.notes(pos), DigitSet::EMPTY),
             };
-            draw_notes(buffer, cell, size, kept, removed);
+            if size == Size::Compact && step.is_none() && kept.len() > 2 {
+                // Side by side, full cells would run together and hide the
+                // digits. The panel lists the notes at the cursor.
+                let dim = Style::new().add_modifier(Modifier::DIM);
+                buffer.set_string(cell.x + 1, cell.y, "…", dim);
+            } else {
+                draw_notes(buffer, cell, size, kept, removed);
+            }
             continue;
         };
         let wrong = conflicts.contains(&pos) || app.mistakes.contains(&pos);
@@ -392,6 +399,10 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                 lang.pick("擦除（或退格）", "Erase (or Backspace)"),
             ));
             lines.push(key_line("n", lang.pick("切换笔记", "Notes on or off")));
+            lines.push(key_line(
+                "f",
+                lang.pick("填入所有候选", "Note all candidates"),
+            ));
             lines.push(key_line("u / r", lang.pick("撤销 / 重做", "Undo / redo")));
             lines.push(key_line("?", lang.pick("提示", "Hint")));
             lines.push(key_line(
@@ -545,7 +556,7 @@ mod tests {
             app.game.toggle_note(app.cursor, digit).unwrap();
         }
         let screen = text(&render(&app, 80, 24));
-        assert!(screen.contains("┃12+"), "{screen}");
+        assert!(screen.contains("┃ … "), "{screen}");
         assert!(screen.contains("这格的笔记：1、2、6、7"), "{screen}");
     }
 

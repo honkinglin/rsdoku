@@ -28,7 +28,7 @@ const CHINESE: &[Page] = &[
         paragraphs: &[
             "先看数字最多的行、列或宫，空格少，最容易看出缺什么。",
             "把光标移到一个数字上，相同的数字会变色，方便看它还能填在哪里。",
-            "有把握才填。拿不准就按 n，用笔记记下可能的数字。",
+            "有把握才填。拿不准就按 n 记笔记，或者按 f 填入所有候选。",
             "卡住了就按 ?，它会讲出下一步的理由。",
         ],
     },
@@ -86,7 +86,7 @@ const ENGLISH: &[Page] = &[
         paragraphs: &[
             "Look at the fullest rows, columns and boxes first.",
             "Move to a digit to highlight its copies and see where else it can go.",
-            "Fill in a digit only when you are sure. If not, press n and note what is possible.",
+            "Fill in a digit only when you are sure. If not, press n to take notes, or f to note all candidates.",
             "If you are stuck, press ? and the next step is explained.",
         ],
     },

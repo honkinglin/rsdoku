@@ -103,6 +103,20 @@ test("puzzles without exactly one solution are rejected", () => {
   }
 });
 
+test("notes can all be filled in, and placing a digit tidies them", () => {
+  const game = Game.generate(1n, Difficulty.Hard);
+  game.fillNotes();
+  const [step] = game.hint().slice(-1);
+  const bit = step.digits;
+  const count = () => [...game.notes()].filter((notes) => notes & bit).length;
+  const before = count();
+  assert.ok([...game.digits()].every((digit, cell) => (digit === 0) === game.notes()[cell] > 0));
+  game.place(step.cells[0], Math.log2(bit) + 1);
+  assert.ok(count() < before - 1);
+  game.undo();
+  assert.equal(count(), before);
+});
+
 test("every example in the guide starts with its technique", () => {
   for (const [name, puzzle] of Object.entries(examples)) {
     const [step] = Game.fromPuzzle(puzzle).hint();

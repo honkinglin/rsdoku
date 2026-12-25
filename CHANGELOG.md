@@ -6,6 +6,8 @@
   language. To choose, use the button below the keys or `--lang`.
 - A clock and statistics in the browser, with best times and a streak of daily
   puzzles.
+- Notes can be filled in with all candidates at once. Filling in a digit removes
+  the notes it rules out. Games saved from now on cannot be opened with 0.1.0.
 - The web game works offline after the first visit, and can be installed.
 
 ## 0.1.0

@@ -365,7 +365,7 @@ s.note::after {
   font: 30px/1 var(--written);
 }
 
-#keypad.noting button:not(.erase) {
+.noting #keypad button:not(.erase) {
   font-size: 21px;
 }
 
@@ -589,6 +589,12 @@ figcaption {
   gap: 24px;
 }
 
+/* While taking notes, this one takes the place of the others. */
+body:not(.noting) #fill-notes,
+.noting .more .quiet {
+  display: none;
+}
+
 .more button {
   min-height: 28px;
   padding: 0 8px;
@@ -626,7 +632,12 @@ figcaption {
     justify-content: start;
   }
 
-  .more button {
+  /* Right below the button that turns notes on. */
+  .noting .more {
+    order: 0;
+  }
+
+  .more .quiet {
     padding: 0;
   }
 

@@ -61,11 +61,12 @@
             <button id="hint-next" type="button"></button>
           </div>
         </section>
-        <p class="keys"><span lang="zh">方向键移动，1–9 填数，退格擦除，N 切换笔记，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Arrow keys move, 1–9 fill in, Backspace erases, N switches notes, H gives a hint, Ctrl/⌘+Z undoes</span></p>
         <div class="more">
+          <button id="fill-notes" type="button"><span lang="zh">填入所有候选</span><span lang="en">Note all candidates</span></button>
           <button id="stats" type="button" class="quiet"><span lang="zh">战绩</span><span lang="en">Statistics</span></button>
           <button id="language" type="button" class="quiet"><span lang="zh">English</span><span lang="en">中文</span></button>
         </div>
+        <p class="keys"><span lang="zh">方向键移动，1–9 填数，退格擦除，N 切换笔记，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Arrow keys move, 1–9 fill in, Backspace erases, N switches notes, F notes all candidates, H gives a hint, Ctrl/⌘+Z undoes</span></p>
       </div>
     </main>
 
@@ -121,7 +122,7 @@
         <ol>
           <li>先看数字最多的行、列或宫，空格少，最容易看出缺什么。</li>
           <li>点一个已有的数字，相同的数字会变黄，方便看它还能填在哪里。</li>
-          <li>有把握才填。拿不准就打开“笔记”，在格子里记下可能的数字，排除一个擦一个。</li>
+          <li>有把握才填。拿不准就打开“笔记”，记下可能的数字，也可以一键填入所有候选。填好一个数字后，相关格子里的相同笔记会自动清掉。</li>
           <li>填好一个数字后，再看看它的同行、同列和同宫，常常又能推出下一个。</li>
           <li>卡住了就点“提示”，它会讲出下一步的理由。有数字填错时，会先圈出来。</li>
         </ol>
@@ -132,7 +133,7 @@
         <ol>
           <li>Look at the fullest rows, columns and boxes. With few gaps, it is easy to see what is missing.</li>
           <li>Tap a digit on the board to turn all its copies yellow, and see where else it can go.</li>
-          <li>Fill in a digit only when you are sure. If not, turn on Notes to write down what is possible, and remove digits as you rule them out.</li>
+          <li>Fill in a digit only when you are sure. If not, turn on Notes to write down what is possible, or note all candidates at once. When you fill in a digit, the notes it rules out are removed.</li>
           <li>After each digit, look again at its row, column and box. One often leads to the next.</li>
           <li>If you are stuck, use Hint. It explains the next step, or circles any wrong digits first.</li>
         </ol>

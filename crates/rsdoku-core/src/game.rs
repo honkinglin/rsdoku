@@ -12,8 +12,8 @@ pub struct Game {
     givens: Board,
     board: Board,
     notes: [DigitSet; 81],
-    undo: Vec<Change>,
-    redo: Vec<Change>,
+    undo: Vec<Move>,
+    redo: Vec<Move>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,9 @@ struct Cell {
     digit: Option<Digit>,
     notes: DigitSet,
 }
+
+/// Everything that one action of the player changed. Never empty.
+type Move = Vec<Change>;
 
 #[derive(Clone, Copy, Debug)]
 struct Change {
@@ -73,6 +76,11 @@ impl fmt::Display for LoadError {
 }
 
 impl Error for LoadError {}
+
+/// Parses changes joined by `+`.
+fn parse_move(text: &str) -> Option<Vec<(Position, Cell)>> {
+    text.split('+').map(parse_change).collect()
+}
 
 /// Parses `<index>=<digit>` or `<index>?<notes>`.
 fn parse_change(text: &str) -> Option<(Position, Cell)> {
@@ -149,26 +157,31 @@ impl Game {
             .collect()
     }
 
-    /// Writes a digit, replacing any digit or notes in the cell.
+    /// Writes a digit, replacing any digit or notes in the cell. Also removes
+    /// the digit from the notes in the same row, column and box.
     pub fn place(&mut self, pos: Position, digit: Digit) -> Result<(), MoveError> {
-        self.apply(
-            pos,
-            Cell {
-                digit: Some(digit),
-                notes: DigitSet::EMPTY,
-            },
-        )
+        let cell = Cell {
+            digit: Some(digit),
+            notes: DigitSet::EMPTY,
+        };
+        let mut changes = vec![(pos, cell)];
+        for peer in pos.peers() {
+            let mut cell = self.cell(peer);
+            if cell.notes.contains(digit) {
+                cell.notes.remove(digit);
+                changes.push((peer, cell));
+            }
+        }
+        self.apply(changes)
     }
 
     /// Clears the digit and notes in a cell.
     pub fn erase(&mut self, pos: Position) -> Result<(), MoveError> {
-        self.apply(
-            pos,
-            Cell {
-                digit: None,
-                notes: DigitSet::EMPTY,
-            },
-        )
+        let cell = Cell {
+            digit: None,
+            notes: DigitSet::EMPTY,
+        };
+        self.apply(vec![(pos, cell)])
     }
 
     /// Adds or removes a pencil mark in an empty cell.
@@ -178,25 +191,45 @@ impl Game {
             return Err(MoveError::FilledCell);
         }
         cell.notes.toggle(digit);
-        self.apply(pos, cell)
+        self.apply(vec![(pos, cell)])
     }
 
-    /// Reverts the last change and returns the affected cell, or `None` if
+    /// Notes every digit that the rules allow in each empty cell without
+    /// notes. Cells with notes are left alone, as the player may have ruled
+    /// something out there. It is a single move for [`undo`](Self::undo).
+    pub fn fill_notes(&mut self) {
+        let changes = Position::all()
+            .filter(|&pos| self.board.get(pos).is_none() && self.notes(pos).is_empty())
+            .map(|pos| {
+                let notes = self.board.candidates(pos);
+                (pos, Cell { digit: None, notes })
+            })
+            .collect();
+        self.apply(changes).expect("empty cells are not clues");
+    }
+
+    /// Reverts the last move and returns the cell it was about, or `None` if
     /// there is nothing to undo.
     pub fn undo(&mut self) -> Option<Position> {
-        let change = self.undo.pop()?;
-        self.write(change.pos, change.before);
-        self.redo.push(change);
-        Some(change.pos)
+        let changes = self.undo.pop()?;
+        for change in changes.iter().rev() {
+            self.write(change.pos, change.before);
+        }
+        let pos = changes[0].pos;
+        self.redo.push(changes);
+        Some(pos)
     }
 
-    /// Reapplies the last undone change and returns the affected cell, or
+    /// Reapplies the last undone move and returns the cell it was about, or
     /// `None` if there is nothing to redo.
     pub fn redo(&mut self) -> Option<Position> {
-        let change = self.redo.pop()?;
-        self.write(change.pos, change.after);
-        self.undo.push(change);
-        Some(change.pos)
+        let changes = self.redo.pop()?;
+        for change in &changes {
+            self.write(change.pos, change.after);
+        }
+        let pos = changes[0].pos;
+        self.undo.push(changes);
+        Some(pos)
     }
 
     /// Whether [`undo`](Self::undo) would do anything.
@@ -215,14 +248,18 @@ impl Game {
         // The clues and every change since are enough to rebuild the rest, so
         // a save cannot contradict itself.
         let mut text = format!("{SAVE_VERSION} {} {}", self.givens, self.redo.len());
-        for change in self.undo.iter().chain(self.redo.iter().rev()) {
-            let index = change.pos.index();
-            match change.after.digit {
-                Some(digit) => text.push_str(&format!(" {index}={digit}")),
-                None => {
-                    text.push_str(&format!(" {index}?"));
-                    text.extend(change.after.notes.iter().map(|d| d.to_string()));
+        for changes in self.undo.iter().chain(self.redo.iter().rev()) {
+            let mut separator = ' ';
+            for change in changes {
+                let index = change.pos.index();
+                match change.after.digit {
+                    Some(digit) => text.push_str(&format!("{separator}{index}={digit}")),
+                    None => {
+                        text.push_str(&format!("{separator}{index}?"));
+                        text.extend(change.after.notes.iter().map(|d| d.to_string()));
+                    }
                 }
+                separator = '+';
             }
         }
         text
@@ -242,8 +279,8 @@ impl Game {
 
         let mut game = Self::new(givens);
         for part in parts {
-            let (pos, cell) = parse_change(part).ok_or(LoadError::Corrupt)?;
-            game.apply(pos, cell).map_err(|_| LoadError::Corrupt)?;
+            let changes = parse_move(part).ok_or(LoadError::Corrupt)?;
+            game.apply(changes).map_err(|_| LoadError::Corrupt)?;
         }
         for _ in 0..undone {
             game.undo().ok_or(LoadError::Corrupt)?;
@@ -263,16 +300,22 @@ impl Game {
         self.notes[pos.index()] = cell.notes;
     }
 
-    /// Records and performs a change. Changes with no effect are not recorded,
-    /// so every undo does something visible.
-    fn apply(&mut self, pos: Position, after: Cell) -> Result<(), MoveError> {
-        if self.is_given(pos) {
+    /// Performs changes and records them as one move. Those with no effect are
+    /// not recorded, so every undo does something visible.
+    fn apply(&mut self, changes: Vec<(Position, Cell)>) -> Result<(), MoveError> {
+        if changes.iter().any(|&(pos, _)| self.is_given(pos)) {
             return Err(MoveError::GivenCell);
         }
-        let before = self.cell(pos);
-        if before != after {
-            self.write(pos, after);
-            self.undo.push(Change { pos, before, after });
+        let mut effective = Move::new();
+        for (pos, after) in changes {
+            let before = self.cell(pos);
+            if before != after {
+                self.write(pos, after);
+                effective.push(Change { pos, before, after });
+            }
+        }
+        if !effective.is_empty() {
+            self.undo.push(effective);
             self.redo.clear();
         }
         Ok(())

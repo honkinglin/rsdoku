@@ -4,6 +4,9 @@ const PREFIX = "rsdoku-";
 const CACHE = PREFIX + VERSION;
 
 self.addEventListener("install", (event) => {
+  // Take over at once. Otherwise an older page could still open offline and
+  // fail to read a game that was saved by a newer one.
+  self.skipWaiting();
   const requests = FILES.map((file) => new Request(file, { cache: "reload" }));
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(requests)));
 });

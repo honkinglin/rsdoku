@@ -232,6 +232,12 @@ impl Game {
         Ok(self.0.toggle_note(position(cell)?, digit(value)?).into())
     }
 
+    /// Notes all possible digits in each empty cell without notes.
+    #[wasm_bindgen(js_name = fillNotes)]
+    pub fn fill_notes(&mut self) {
+        self.0.fill_notes();
+    }
+
     /// Returns the cell that changed, if any.
     pub fn undo(&mut self) -> Option<usize> {
         self.0.undo().map(Position::index)

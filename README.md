@@ -25,6 +25,8 @@ hints that explain their reasoning.
   daily puzzles you solved in a row.
 - **Works offline.** After the first visit, the web game opens without a network,
   and it can be installed like an app.
+- **Notes that keep themselves tidy.** Note all candidates at once, and filling in
+  a digit removes the notes it rules out.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
@@ -53,6 +55,7 @@ The keys are listed beside the board:
 | `1`-`9` | Enter a digit |
 | `x` or Backspace | Erase |
 | `n` | Switch between digits and notes |
+| `f` | Note all candidates |
 | `u` / `r` | Undo / redo |
 | `?` | Hint |
 | `t` | Rules and techniques |

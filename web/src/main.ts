@@ -44,6 +44,7 @@ const keypad = element("keypad");
 const status = element("status");
 const clock = element("clock");
 const notesButton = element<HTMLButtonElement>("notes");
+const fillButton = element<HTMLButtonElement>("fill-notes");
 const undoButton = element<HTMLButtonElement>("undo");
 const redoButton = element<HTMLButtonElement>("redo");
 const hintButton = element<HTMLButtonElement>("hint");
@@ -135,6 +136,11 @@ function countWin(): string {
   if (isRecord) return pick("，新纪录！", " A new best!");
   const days = date ? currentStreak(stats, date) : 0;
   return days > 1 ? pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`) : "";
+}
+
+function fillNotes() {
+  session.game.fillNotes();
+  gameChanged();
 }
 
 function travel(step: "undo" | "redo") {
@@ -440,7 +446,8 @@ function render() {
   renderClock();
   renderHintPanel();
   hintButton.disabled = solved;
-  keypad.classList.toggle("noting", notesMode);
+  document.body.classList.toggle("noting", notesMode);
+  fillButton.disabled = !digits.some((digit, index) => digit === 0 && !notes[index]);
   notesButton.setAttribute("aria-pressed", String(notesMode));
   undoButton.disabled = !game.canUndo();
   redoButton.disabled = !game.canRedo();
@@ -506,6 +513,8 @@ function onKeyDown(event: KeyboardEvent) {
     erase();
   } else if (key === "n") {
     toggleNotesMode();
+  } else if (key === "f") {
+    fillNotes();
   } else if (key === "h") {
     showHint();
   } else if (key === "escape" && hint) {
@@ -524,6 +533,7 @@ async function main() {
 
   document.addEventListener("keydown", onKeyDown);
   notesButton.addEventListener("click", toggleNotesMode);
+  fillButton.addEventListener("click", fillNotes);
   hintButton.addEventListener("click", showHint);
   hintNext.addEventListener("click", advanceHint);
   element("hint-close").addEventListener("click", closeHint);

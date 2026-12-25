@@ -1,14 +1,20 @@
 //! The state of the screen and what each key does. Does no I/O itself.
 
+use std::time::Duration;
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use rsdoku_core::{Difficulty, Digit, DigitSet, Game, MoveError, Position, Step, next_placement};
 
 use crate::guide::PAGES;
 use crate::lang::Lang;
+use crate::save::Details;
 
 pub struct App {
     pub lang: Lang,
     pub game: Game,
+    pub details: Details,
+    /// Whether the window is in front, as far as the terminal tells.
+    pub focused: bool,
     pub difficulty: Difficulty,
     pub cursor: Position,
     /// Whether digits are written as notes.
@@ -23,6 +29,8 @@ pub struct App {
 pub enum Panel {
     Keys,
     NewGame,
+    /// Asks whether this shared puzzle should replace the game.
+    Shared(Box<Game>),
     /// The page of the guide on display.
     Guide(usize),
     /// The steps being explained and which one is showing.
@@ -40,13 +48,19 @@ pub enum Action {
     Save,
     /// Call [`App::start`] with a new puzzle.
     NewGame(Difficulty),
+    /// Call [`App::start`] with the daily puzzle.
+    Daily,
+    /// Call [`App::start`] with the game from before the daily puzzle.
+    Back,
     Quit,
 }
 
 impl App {
-    pub fn new(game: Game, lang: Lang) -> Self {
+    pub fn new(game: Game, details: Details, lang: Lang) -> Self {
         Self {
             lang,
+            details,
+            focused: true,
             difficulty: Difficulty::of(game.givens()),
             cursor: Position::from_index(40).expect("the center is on the board"),
             notes_mode: false,
@@ -57,13 +71,26 @@ impl App {
         }
     }
 
-    /// Replaces the game with a new one.
-    pub fn start(&mut self, game: Game) {
-        *self = Self::new(game, self.lang);
+    /// Replaces the game with another one.
+    pub fn start(&mut self, game: Game, details: Details) {
+        *self = Self::new(game, details, self.lang);
+    }
+
+    /// Adds to the time played, unless the clock is paused.
+    pub fn tick(&mut self, passed: Duration) {
+        let playing = matches!(self.panel, Panel::Keys | Panel::Hint { .. });
+        if let Some(time) = &mut self.details.time
+            && playing
+            && self.focused
+            && !self.game.is_solved()
+        {
+            *time += passed;
+        }
     }
 
     pub fn on_key(&mut self, key: KeyEvent) -> Action {
         self.message.clear();
+        self.focused = true;
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             return match key.code {
                 KeyCode::Char('c') => Action::Quit,
@@ -74,6 +101,7 @@ impl App {
         }
         match self.panel {
             Panel::NewGame => return self.on_new_game_key(key.code),
+            Panel::Shared(_) => return self.on_shared_key(key.code),
             Panel::Guide(page) => return self.on_guide_key(key.code, page),
             Panel::Hint { .. } => match key.code {
                 KeyCode::Enter | KeyCode::Char(' ' | '?') => return self.advance_hint(),
@@ -114,7 +142,24 @@ impl App {
             KeyCode::Char('1') => Action::NewGame(Difficulty::Easy),
             KeyCode::Char('2') => Action::NewGame(Difficulty::Normal),
             KeyCode::Char('3') => Action::NewGame(Difficulty::Hard),
+            KeyCode::Char('d') => Action::Daily,
+            KeyCode::Char('b') if self.details.date.is_some() => Action::Back,
             KeyCode::Esc | KeyCode::Char('g' | 'q') => {
+                self.panel = Panel::Keys;
+                Action::None
+            }
+            _ => Action::None,
+        }
+    }
+
+    fn on_shared_key(&mut self, code: KeyCode) -> Action {
+        match (code, &self.panel) {
+            (KeyCode::Enter, Panel::Shared(shared)) => {
+                let game = Game::clone(shared);
+                self.start(game, Details::new_game());
+                Action::Save
+            }
+            (KeyCode::Esc | KeyCode::Char('q'), _) => {
                 self.panel = Panel::Keys;
                 Action::None
             }
@@ -277,6 +322,7 @@ mod tests {
     fn app(difficulty: Difficulty) -> App {
         App::new(
             Game::new(*Puzzle::generate(1, difficulty).givens()),
+            Details::new_game(),
             Lang::Chinese,
         )
     }
@@ -425,6 +471,64 @@ mod tests {
         type_keys(&mut app, "g");
         let action = press(&mut app, KeyCode::Char('3'));
         assert_eq!(action, Action::NewGame(Difficulty::Hard));
+    }
+
+    #[test]
+    fn the_daily_puzzle_and_the_way_back() {
+        let mut app = app(Difficulty::Easy);
+        type_keys(&mut app, "g");
+        assert_eq!(press(&mut app, KeyCode::Char('b')), Action::None);
+        assert_eq!(press(&mut app, KeyCode::Char('d')), Action::Daily);
+        app.details.date = chrono::NaiveDate::from_ymd_opt(2026, 1, 2);
+        assert_eq!(press(&mut app, KeyCode::Char('b')), Action::Back);
+    }
+
+    #[test]
+    fn a_shared_puzzle_replaces_the_game_only_if_wanted() {
+        let mut app = app(Difficulty::Easy);
+        let before = app.game.save();
+        let shared = Game::new(*Puzzle::generate(2, Difficulty::Easy).givens());
+        app.panel = Panel::Shared(Box::new(shared.clone()));
+        assert_eq!(press(&mut app, KeyCode::Char('5')), Action::None);
+        assert_eq!(press(&mut app, KeyCode::Esc), Action::None);
+        assert_eq!(app.game.save(), before);
+
+        app.panel = Panel::Shared(Box::new(shared.clone()));
+        assert_eq!(press(&mut app, KeyCode::Enter), Action::Save);
+        assert_eq!(app.game.save(), shared.save());
+        assert!(matches!(app.panel, Panel::Keys));
+    }
+
+    #[test]
+    fn the_clock_runs_only_while_playing() {
+        let second = Duration::from_secs(1);
+        let mut app = app(Difficulty::Easy);
+        let runs = |app: &mut App| {
+            let before = app.details.time;
+            app.tick(second);
+            app.details.time != before
+        };
+        assert!(runs(&mut app));
+        type_keys(&mut app, "?");
+        assert!(runs(&mut app));
+        for key in ["g", "t"] {
+            type_keys(&mut app, key);
+            assert!(!runs(&mut app));
+            press(&mut app, KeyCode::Esc);
+            assert!(runs(&mut app));
+        }
+        app.focused = false;
+        assert!(!runs(&mut app));
+        press(&mut app, KeyCode::Up);
+        assert!(runs(&mut app));
+
+        for (pos, digit) in rsdoku_core::solve(app.game.givens()).unwrap().filled() {
+            let _ = app.game.place(pos, digit);
+        }
+        assert!(!runs(&mut app));
+
+        app.start(Game::new(*app.game.givens()), Details::default());
+        assert!(!runs(&mut app), "an old save has no clock");
     }
 
     #[test]

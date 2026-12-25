@@ -1,5 +1,8 @@
 //! Draws the game.
 
+use std::time::Duration;
+
+use chrono::{Datelike, NaiveDate};
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -125,17 +128,48 @@ const fn level(difficulty: Difficulty) -> (&'static str, &'static str) {
 }
 
 fn title_line(app: &App) -> Line<'static> {
-    let (chinese, english) = level(app.difficulty);
+    let (label, name) = match app.details.date {
+        Some(date) => (
+            app.lang.pick("  每日 ", "  Daily "),
+            name_date(date, app.lang),
+        ),
+        None => {
+            let (chinese, english) = level(app.difficulty);
+            let name = app.lang.pick(chinese, english).to_owned();
+            (app.lang.pick("  难度 ", "  Level "), name)
+        }
+    };
     let mut line = Line::from(vec![
         app.lang.pick("数独", "Sudoku").bold(),
-        app.lang.pick("  难度 ", "  Level ").into(),
-        app.lang.pick(chinese, english).cyan(),
+        label.into(),
+        name.cyan(),
     ]);
     if app.notes_mode {
         line.push_span("  ");
         line.push_span(app.lang.pick(" 笔记 ", " Notes ").reversed());
     }
+    if let Some(time) = app.details.time {
+        line.push_span(format!("  {}", format_time(time)));
+    }
     line
+}
+
+fn name_date(date: NaiveDate, lang: Lang) -> String {
+    match lang {
+        Lang::Chinese => format!("{}月{}日", date.month(), date.day()),
+        Lang::English => date.format("%b %-d").to_string(),
+    }
+}
+
+/// Such as 4:05 or 1:02:03.
+fn format_time(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
 }
 
 fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
@@ -346,27 +380,63 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
         Panel::NewGame => {
             lines.push(lang.pick("开始新游戏", "New game").bold().into());
             lines.push(Line::default());
-            lines.extend(wrapped(
-                lang.pick(
-                    "现在这局会被替换，无法找回。",
-                    "This replaces the current game, which cannot be recovered.",
-                ),
-                width,
+            lines.push(key_line(
+                "d",
+                lang.pick("今天的每日一题", "Today's daily puzzle"),
             ));
+            let is_daily = app.details.date.is_some();
+            if is_daily {
+                let back = lang.pick("回到之前那局", "Back to your earlier game");
+                lines.push(key_line("b", back));
+            }
             lines.push(Line::default());
+            let warning = if is_daily {
+                lang.pick(
+                    "或者选个难度，之前那局会被替换，无法找回：",
+                    "Or choose a level. This replaces your earlier game for good:",
+                )
+            } else {
+                lang.pick(
+                    "或者选个难度，现在这局会被替换，无法找回：",
+                    "Or choose a level. This replaces the current game for good:",
+                )
+            };
+            lines.extend(wrapped(warning, width));
             lines.push(key_line("1", lang.pick("简单", "Easy")));
             lines.push(key_line("2", lang.pick("普通", "Normal")));
             lines.push(key_line("3", lang.pick("困难", "Hard")));
             lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
+        Panel::Shared(_) => {
+            let title = lang.pick("打开分享的题目", "Open the shared puzzle");
+            lines.push(title.bold().into());
+            lines.push(Line::default());
+            lines.extend(wrapped(
+                lang.pick(
+                    "你还有一局没做完，打开后会被替换，无法找回。",
+                    "This replaces your unfinished game for good.",
+                ),
+                width,
+            ));
+            lines.push(Line::default());
+            lines.push(key_line(
+                lang.pick("回车", "Enter"),
+                lang.pick("打开", "Open it"),
+            ));
+            lines.push(key_line("Esc", lang.pick("继续原来那局", "Keep playing")));
+        }
         Panel::Keys => {
             if app.game.is_solved() {
-                lines.push(
-                    lang.pick("✓ 全对！这局完成了", "✓ All correct. Well done!")
-                        .green()
-                        .bold()
-                        .into(),
-                );
+                let news = match app.details.time.map(format_time) {
+                    Some(time) => match lang {
+                        Lang::Chinese => format!("✓ 全对！用时 {time}"),
+                        Lang::English => format!("✓ All correct in {time}!"),
+                    },
+                    None => lang
+                        .pick("✓ 全对！这局完成了", "✓ All correct. Well done!")
+                        .to_owned(),
+                };
+                lines.push(news.green().bold().into());
                 lines.push(Line::default());
             }
             if !app.message.is_empty() {
@@ -409,7 +479,10 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                 "t",
                 lang.pick("玩法和技巧", "Rules and techniques"),
             ));
-            lines.push(key_line("g", lang.pick("新游戏", "New game")));
+            lines.push(key_line(
+                "g",
+                lang.pick("新游戏、每日一题", "New game, daily puzzle"),
+            ));
             lines.push(key_line(
                 "q",
                 lang.pick("退出，进度会保存", "Quit (progress is saved)"),
@@ -475,13 +548,18 @@ mod tests {
     use rsdoku_core::{Digit, Game};
 
     use super::*;
+    use crate::save::Details;
 
     /// A position whose next placement needs an X-wing.
     const X_WING: &str =
         "..3.9..8.95.4.81...2..63495.7.8.49....29.675...9.........68952.295347861.6...13.9";
 
     fn app_in(lang: Lang) -> App {
-        App::new(Game::new(X_WING.parse().unwrap()), lang)
+        App::new(
+            Game::new(X_WING.parse().unwrap()),
+            Details::new_game(),
+            lang,
+        )
     }
 
     fn app() -> App {
@@ -631,6 +709,40 @@ mod tests {
             "{screen}"
         );
         assert!(screen.contains("Not 2 in row 1, column 9"), "{screen}");
+    }
+
+    #[test]
+    fn the_title_shows_the_day_and_the_time() {
+        for (lang, title) in [
+            (Lang::Chinese, "数独  每日 1月2日  1:02:03"),
+            (Lang::English, "Sudoku  Daily Jan 2  1:02:03"),
+        ] {
+            let mut app = app_in(lang);
+            app.details.time = Some(Duration::from_secs(3723));
+            app.details.date = NaiveDate::from_ymd_opt(2026, 1, 2);
+            let screen = text(&render(&app, 80, 24));
+            assert!(screen.contains(title), "{screen}");
+        }
+        assert_eq!(format_time(Duration::from_secs(65)), "1:05");
+    }
+
+    #[test]
+    fn choices_about_games_fit() {
+        for lang in [Lang::Chinese, Lang::English] {
+            let mut app = app_in(lang);
+            app.details.date = NaiveDate::from_ymd_opt(2026, 12, 25);
+            app.on_key(KeyEvent::from(KeyCode::Char('g')));
+            let screen = text(&render(&app, 80, 24));
+            for line in [
+                lang.pick("回到之前那局", "Back to your earlier game"),
+                lang.pick("继续这局", "Keep playing"),
+            ] {
+                assert!(screen.contains(line), "{screen}");
+            }
+            app.panel = Panel::Shared(Box::new(app.game.clone()));
+            let screen = text(&render(&app, 80, 24));
+            assert!(screen.contains(lang.pick("继续原来那局", "Keep playing")));
+        }
     }
 
     #[test]

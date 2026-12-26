@@ -70,9 +70,6 @@ The board grows if the window has at least 92 columns and 39 rows. The game is
 saved in your user data folder, or in the file given with `--file`. Use `--lang en` or
 `--lang zh` to choose the language.
 
-The 0.1.0 download is in Chinese only, and has no automatic notes, daily puzzle,
-links or clock. Until the next release, install with Cargo to get them.
-
 ## Repository
 
 | Directory | Contents |

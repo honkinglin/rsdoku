@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - An English interface in the browser and the terminal. It follows the system
   language. To choose, use the button below the keys or `--lang`.
@@ -9,7 +9,8 @@
 - The daily puzzle, shared puzzles and a clock in the terminal. See `--daily` and
   `--link` in `rsdoku --help`.
 - Notes can be filled in with all candidates at once. Filling in a digit removes
-  the notes it rules out. Games saved from now on cannot be opened with 0.1.0.
+  the notes it rules out. Games from 0.1.0 can be continued, but 0.1.0
+  cannot open those saved by this version.
 - The web game works offline after the first visit, and can be installed.
 
 ## 0.1.0

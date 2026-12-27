@@ -8,6 +8,7 @@ use rsdoku_core::{Difficulty, Digit, DigitSet, Game, MoveError, Position, Step, 
 use crate::guide::PAGES;
 use crate::lang::Lang;
 use crate::save::Details;
+use crate::stats::Stats;
 
 pub struct App {
     pub lang: Lang,
@@ -33,6 +34,11 @@ pub enum Panel {
     Shared(Box<Game>),
     /// The page of the guide on display.
     Guide(usize),
+    Stats {
+        stats: Stats,
+        /// Days in a row, as of today.
+        streak: u32,
+    },
     /// The steps being explained and which one is showing.
     Hint {
         steps: Vec<Step>,
@@ -52,6 +58,8 @@ pub enum Action {
     Daily,
     /// Call [`App::start`] with the game from before the daily puzzle.
     Back,
+    /// Show [`Panel::Stats`].
+    Stats,
     Quit,
 }
 
@@ -103,6 +111,12 @@ impl App {
             Panel::NewGame => return self.on_new_game_key(key.code),
             Panel::Shared(_) => return self.on_shared_key(key.code),
             Panel::Guide(page) => return self.on_guide_key(key.code, page),
+            Panel::Stats { .. } => {
+                if let KeyCode::Esc | KeyCode::Enter | KeyCode::Char('b' | 'q') = key.code {
+                    self.panel = Panel::Keys;
+                }
+                return Action::None;
+            }
             Panel::Hint { .. } => match key.code {
                 KeyCode::Enter | KeyCode::Char(' ' | '?') => return self.advance_hint(),
                 // Any other key puts the hint away and does its usual job.
@@ -128,9 +142,10 @@ impl App {
             }
             KeyCode::Char('u') => return self.travel(Game::undo),
             KeyCode::Char('r') => return self.travel(Game::redo),
-            KeyCode::Char('?') => self.show_hint(),
+            KeyCode::Char('?') => return self.show_hint(),
             KeyCode::Char('t') => self.panel = Panel::Guide(0),
             KeyCode::Char('g') => self.panel = Panel::NewGame,
+            KeyCode::Char('b') => return Action::Stats,
             KeyCode::Char('q') => return Action::Quit,
             _ => {}
         }
@@ -234,10 +249,11 @@ impl App {
         self.finish_move(Ok(()))
     }
 
-    fn show_hint(&mut self) {
+    fn show_hint(&mut self) -> Action {
         if self.game.is_solved() {
-            return;
+            return Action::None;
         }
+        self.details.hinted = true;
         self.mistakes = self.game.mistakes();
         if !self.mistakes.is_empty() {
             let count = self.mistakes.len();
@@ -257,6 +273,7 @@ impl App {
             );
             self.message = message.to_owned();
         }
+        Action::Save
     }
 
     /// Shows the next step, or fills in the digit after the last.
@@ -440,7 +457,9 @@ mod tests {
     fn a_hint_can_be_put_away() {
         let mut app = app(Difficulty::Easy);
         let before = app.game.save();
-        type_keys(&mut app, "?");
+        assert!(!app.details.hinted);
+        assert_eq!(press(&mut app, KeyCode::Char('?')), Action::Save);
+        assert!(app.details.hinted, "even if it is not followed");
         assert_eq!(press(&mut app, KeyCode::Esc), Action::None);
         assert!(app.hint_step().is_none());
         assert_eq!(app.game.save(), before);
@@ -460,6 +479,25 @@ mod tests {
         type_keys(&mut app, "tq");
         assert!(matches!(app.panel, Panel::Keys));
         assert_eq!((app.cursor, app.game.save()), (cursor, before));
+    }
+
+    #[test]
+    fn statistics_can_be_looked_at() {
+        let mut app = app(Difficulty::Easy);
+        for key in [KeyCode::Esc, KeyCode::Enter, KeyCode::Char('b')] {
+            assert_eq!(press(&mut app, KeyCode::Char('b')), Action::Stats);
+            app.panel = Panel::Stats {
+                stats: Stats::default(),
+                streak: 0,
+            };
+            assert_eq!(press(&mut app, KeyCode::Char('5')), Action::None);
+            let before = app.details.time;
+            app.tick(Duration::from_secs(1));
+            assert_eq!(app.details.time, before, "the clock is paused");
+            assert_eq!(press(&mut app, key), Action::None);
+            assert!(matches!(app.panel, Panel::Keys));
+        }
+        assert!(!app.game.can_undo());
     }
 
     #[test]

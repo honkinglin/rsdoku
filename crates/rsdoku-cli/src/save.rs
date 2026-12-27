@@ -20,6 +20,10 @@ pub struct Details {
     pub time: Option<Duration>,
     /// The day of a daily puzzle.
     pub date: Option<NaiveDate>,
+    /// Whether a hint was asked for.
+    pub hinted: bool,
+    /// Whether the statistics include this game.
+    pub counted: bool,
 }
 
 impl Details {
@@ -27,6 +31,8 @@ impl Details {
         Self {
             time: Some(Duration::ZERO),
             date: None,
+            hinted: false,
+            counted: false,
         }
     }
 }
@@ -56,13 +62,22 @@ impl SaveFile {
     /// The file for the daily puzzle that goes with this one. For `game.txt`,
     /// it is `game-daily.txt`.
     pub fn daily(&self) -> Self {
+        Self::new(self.beside("-daily"))
+    }
+
+    /// Where the statistics that go with this file are.
+    pub fn stats_path(&self) -> PathBuf {
+        self.beside("-stats")
+    }
+
+    fn beside(&self, ending: &str) -> PathBuf {
         let mut name = OsString::from(self.path.file_stem().unwrap_or_default());
-        name.push("-daily");
+        name.push(ending);
         if let Some(extension) = self.path.extension() {
             name.push(".");
             name.push(extension);
         }
-        Self::new(self.path.with_file_name(name))
+        self.path.with_file_name(name)
     }
 
     /// When a game was last stored here, if ever.
@@ -71,23 +86,16 @@ impl SaveFile {
     }
 
     pub fn load(&self) -> io::Result<Saved> {
-        let text = match fs::read(&self.path) {
-            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Saved::Nothing),
-            Err(error) => return Err(error),
+        let Some(text) = read(&self.path)? else {
+            return Ok(Saved::Nothing);
         };
         if let Some((game, details)) = parse(&text) {
             return Ok(Saved::Game(Box::new(game), details));
         }
-        let kept = self.path.with_extension("damaged");
-        fs::rename(&self.path, &kept)?;
-        Ok(Saved::Damaged(kept))
+        Ok(Saved::Damaged(set_aside(&self.path)?))
     }
 
     pub fn store(&self, game: &Game, details: Details) -> io::Result<()> {
-        if let Some(folder) = self.path.parent() {
-            fs::create_dir_all(folder)?;
-        }
         let mut text = game.save();
         if let Some(time) = details.time {
             text.push_str(&format!("\ntime {}", time.as_secs()));
@@ -95,25 +103,58 @@ impl SaveFile {
         if let Some(date) = details.date {
             text.push_str(&format!("\ndate {date}"));
         }
-        // Written in full before it replaces the old save, so that a crash
-        // cannot leave half a file.
-        let partial = self.path.with_extension("partial");
-        fs::write(&partial, text)?;
-        fs::rename(&partial, &self.path)
+        text.push_str(&format!("\nhinted {}", details.hinted));
+        text.push_str(&format!("\ncounted {}", details.counted));
+        replace(&self.path, &text)
     }
+}
+
+/// The text of a file, or `None` if there is no such file.
+pub fn read(path: &Path) -> io::Result<Option<String>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Writes a file and the folder it is in.
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    // Written in full before it replaces the old file, so that a crash cannot
+    // leave half of one.
+    let partial = path.with_extension("partial");
+    fs::write(&partial, text)?;
+    fs::rename(&partial, path)
+}
+
+/// Moves a damaged file out of the way. Returns where it is now.
+pub fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let kept = path.with_extension("damaged");
+    fs::rename(path, &kept)?;
+    Ok(kept)
 }
 
 /// Reads the game on the first line, and the details on lines of their own.
 fn parse(text: &str) -> Option<(Game, Details)> {
     let mut lines = text.lines();
     let game = Game::load(lines.next()?).ok()?;
-    let mut details = Details::default();
+    let mut details = Details {
+        // Saves from before this was kept do not say, and a best time should
+        // be beyond doubt.
+        hinted: true,
+        ..Details::default()
+    };
     for line in lines {
         match line.split_once(' ') {
             Some(("time", seconds)) => {
                 details.time = Some(Duration::from_secs(seconds.parse().ok()?));
             }
             Some(("date", date)) => details.date = Some(date.parse().ok()?),
+            Some(("hinted", hinted)) => details.hinted = hinted.parse().ok()?,
+            Some(("counted", counted)) => details.counted = counted.parse().ok()?,
             // Perhaps from a later version. The game itself is fine.
             _ => {}
         }
@@ -147,6 +188,8 @@ mod tests {
         let details = Details {
             time: Some(Duration::from_secs(75)),
             date: NaiveDate::from_ymd_opt(2026, 1, 2),
+            hinted: false,
+            counted: true,
         };
         file.store(&game, details).unwrap();
         let Saved::Game(loaded, loaded_details) = file.load().unwrap() else {
@@ -158,16 +201,22 @@ mod tests {
     }
 
     #[test]
-    fn saves_from_before_times_were_kept_can_be_read() {
+    fn saves_from_earlier_versions_can_be_read() {
         let (_, details) = parse(&game().save()).unwrap();
-        assert_eq!(details, Details::default());
+        assert_eq!(details.time, None);
+        let (_, details) = parse(&format!("{}\ntime 75", game().save())).unwrap();
+        assert_eq!(details.time, Some(Duration::from_secs(75)));
+        assert!(details.hinted, "there may have been hints");
+        assert!(!details.counted);
     }
 
     #[test]
-    fn the_daily_puzzle_has_its_own_file() {
+    fn the_daily_puzzle_and_statistics_have_their_own_files() {
         let daily = |path: &str| SaveFile::new(path.into()).daily().path;
         assert_eq!(daily("a/game.txt"), PathBuf::from("a/game-daily.txt"));
         assert_eq!(daily("mine"), PathBuf::from("mine-daily"));
+        let stats = SaveFile::new("a/game.txt".into()).stats_path();
+        assert_eq!(stats, PathBuf::from("a/game-stats.txt"));
     }
 
     #[test]

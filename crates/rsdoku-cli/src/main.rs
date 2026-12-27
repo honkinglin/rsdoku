@@ -6,6 +6,7 @@ mod hint;
 mod lang;
 mod puzzle;
 mod save;
+mod stats;
 mod ui;
 
 use std::error::Error;
@@ -22,6 +23,7 @@ use rsdoku_core::{Difficulty, Game};
 use crate::app::{Action, App, Panel};
 use crate::lang::Lang;
 use crate::save::{Details, SaveFile, Saved};
+use crate::stats::StatsFile;
 
 const HELP_CHINESE: &str = "\
 终端里的数独，提示会讲清楚每一步的理由。
@@ -208,6 +210,7 @@ fn print_link(file: Option<PathBuf>, lang: Lang) -> Result<(), Box<dyn Error>> {
 struct Saves {
     free: SaveFile,
     daily: SaveFile,
+    stats: StatsFile,
 }
 
 impl Saves {
@@ -218,7 +221,8 @@ impl Saves {
         ))?;
         let free = SaveFile::new(path);
         let daily = free.daily();
-        Ok(Self { free, daily })
+        let stats = StatsFile::new(free.stats_path());
+        Ok(Self { free, daily, stats })
     }
 
     fn last_played(&self) -> &SaveFile {
@@ -246,6 +250,33 @@ impl Saves {
             None => &self.free,
         };
         file.store(&app.game, app.details)
+    }
+
+    /// Adds the game to the statistics if it has just been solved, and has the
+    /// app tell about it.
+    fn count_win(&self, app: &mut App) -> io::Result<()> {
+        if !app.game.is_solved() || app.details.counted {
+            return Ok(());
+        }
+        // Read again each time, as another window may have changed them.
+        let mut stats = self.stats.load()?;
+        let is_record = stats.add_win(app.difficulty, app.details);
+        self.stats.store(&stats)?;
+        app.details.counted = true;
+
+        let days = app
+            .details
+            .date
+            .map_or(0, |date| stats.current_streak(date));
+        if is_record {
+            app.message = app.lang.pick("新纪录！", "A new best time!").to_owned();
+        } else if days > 1 {
+            app.message = match app.lang {
+                Lang::Chinese => format!("每日一题连续 {days} 天"),
+                Lang::English => format!("{days} daily puzzles in a row"),
+            };
+        }
+        Ok(())
     }
 
     fn resume(&self, lang: Lang) -> Result<App, Box<dyn Error>> {
@@ -344,9 +375,14 @@ fn run(terminal: &mut DefaultTerminal, mut app: App, saves: &Saves) -> Result<()
         if action == Action::None {
             continue;
         }
+        let lang = app.lang;
+        if action == Action::Save
+            && let Err(error) = saves.count_win(&mut app)
+        {
+            app.message = stats_problem(&error, lang);
+        }
         // Moves were stored as they were made, but the time was not.
         let stored = saves.store(&app);
-        let lang = app.lang;
         match action {
             Action::None | Action::Save => {}
             Action::Quit => {
@@ -357,8 +393,15 @@ fn run(terminal: &mut DefaultTerminal, mut app: App, saves: &Saves) -> Result<()
             }
             Action::Daily => app = saves.open_daily(lang)?,
             Action::Back => app = saves.open_free(lang)?,
+            Action::Stats => match saves.stats.load() {
+                Ok(stats) => {
+                    let streak = stats.current_streak(puzzle::today());
+                    app.panel = Panel::Stats { stats, streak };
+                }
+                Err(error) => app.message = stats_problem(&error, lang),
+            },
         }
-        if action != Action::Save
+        if !matches!(action, Action::Save | Action::Stats)
             && let Err(error) = saves.store(&app)
         {
             app.message = store_problem(&error, lang);
@@ -369,6 +412,14 @@ fn run(terminal: &mut DefaultTerminal, mut app: App, saves: &Saves) -> Result<()
     }
 }
 
+fn stats_problem(error: &io::Error, lang: Lang) -> String {
+    let problem = lang.pick(
+        "战绩读不了或没能保存：",
+        "The statistics could not be read or saved: ",
+    );
+    format!("{problem}{error}")
+}
+
 fn store_problem(error: &io::Error, lang: Lang) -> String {
     let problem = lang.pick("进度没能保存：", "The game was not saved: ");
     format!("{problem}{error}")
@@ -377,6 +428,7 @@ fn store_problem(error: &io::Error, lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stats::Category;
 
     fn parse(args: &[&str]) -> Result<Command, String> {
         parse_args(args.iter().map(Into::into), &mut Lang::English)
@@ -425,6 +477,57 @@ mod tests {
         let mut lang = Lang::English;
         parse_args(["--lang", "zh"].map(Into::into), &mut lang).unwrap();
         assert_eq!(lang, Lang::Chinese);
+    }
+
+    #[test]
+    fn a_solved_game_counts_once() {
+        let lang = Lang::English;
+        let folder = tempfile::tempdir().unwrap();
+        let saves = Saves::new(Some(folder.path().join("game.txt")), lang).unwrap();
+        let solve = |app: &mut App| {
+            for (pos, digit) in rsdoku_core::solve(app.game.givens()).unwrap().filled() {
+                let _ = app.game.place(pos, digit);
+            }
+        };
+
+        // Yesterday's puzzle was solved too.
+        let mut app = saves.open_daily(lang).unwrap();
+        let today = app.details.date;
+        app.details.date = today.and_then(|date| date.pred_opt());
+        saves.count_win(&mut app).unwrap();
+        assert!(!app.details.counted, "not solved yet");
+        app.details.time = Some(Duration::from_secs(90));
+        solve(&mut app);
+        saves.count_win(&mut app).unwrap();
+        assert_eq!(app.message, "");
+
+        let mut app = saves.open_daily(lang).unwrap();
+        app.details.time = Some(Duration::from_secs(100));
+        solve(&mut app);
+        saves.count_win(&mut app).unwrap();
+        assert_eq!(app.message, "2 daily puzzles in a row");
+        saves.store(&app).unwrap();
+
+        // Neither undoing the last move nor opening the game again repeats it.
+        let mut app = saves.open_daily(lang).unwrap();
+        app.game.undo();
+        app.game.redo();
+        saves.count_win(&mut app).unwrap();
+        let stats = saves.stats.load().unwrap();
+        let tally = stats.tally(Category::Daily);
+        assert_eq!(
+            (tally.solved, tally.best),
+            (2, Some(Duration::from_secs(90)))
+        );
+
+        let mut app = saves.open_free(lang).unwrap();
+        for (seconds, message) in [(50, ""), (40, "A new best time!")] {
+            app.start(Game::new(*app.game.givens()), Details::new_game());
+            app.details.time = Some(Duration::from_secs(seconds));
+            solve(&mut app);
+            saves.count_win(&mut app).unwrap();
+            assert_eq!(app.message, message);
+        }
     }
 
     #[test]

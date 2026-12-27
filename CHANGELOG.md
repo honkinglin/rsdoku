@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Statistics in the terminal, with best times and a streak of daily puzzles.
+  Press `b`. For a game begun in an earlier version, the time does not count as a
+  best time, as there may have been hints.
+
 ## 0.2.0
 
 - An English interface in the browser and the terminal. It follows the system

@@ -21,8 +21,8 @@ hints that explain their reasoning.
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links.** Everyone gets the same puzzle each day, in the
   browser and the terminal, and any puzzle can be shared as a link.
-- **Times and statistics**, in the browser: best times without hints, and how many
-  daily puzzles you solved in a row.
+- **Times and statistics.** See your best times without hints, and how many daily
+  puzzles you solved in a row. The browser and the terminal each keep their own.
 - **Works offline.** After the first visit, the web game opens without a network,
   and it can be installed like an app.
 - **Notes that keep themselves tidy.** Note all candidates at once, and filling in
@@ -60,6 +60,7 @@ The keys are listed beside the board:
 | `?` | Hint |
 | `t` | Rules and techniques |
 | `g` | New game or daily puzzle |
+| `b` | Best times and streak |
 | `q` | Quit |
 
 `rsdoku --daily` opens today's puzzle, which does not replace your other game.
@@ -67,7 +68,8 @@ The keys are listed beside the board:
 `rsdoku '<link>'` opens one, whether it comes from the terminal or the browser.
 
 The board grows if the window has at least 92 columns and 39 rows. The game is
-saved in your user data folder, or in the file given with `--file`. Use `--lang en` or
+saved in your user data folder, or in the file given with `--file`, and the
+statistics in a file beside it. Use `--lang en` or
 `--lang zh` to choose the language.
 
 ## Repository

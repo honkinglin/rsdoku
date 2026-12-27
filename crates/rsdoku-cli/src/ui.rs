@@ -15,6 +15,7 @@ use crate::app::{App, Panel};
 use crate::guide::{PAGES, page as guide_page};
 use crate::hint::{explain, name_digits, name_technique};
 use crate::lang::Lang;
+use crate::stats::{Category, Stats};
 
 const PANEL_WIDTH: u16 = 34;
 const GAP: u16 = 3;
@@ -89,7 +90,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 
     let beside = area.width >= width + GAP + PANEL_WIDTH;
-    if !beside && matches!(app.panel, Panel::Guide(_)) {
+    if !beside && matches!(app.panel, Panel::Guide(_) | Panel::Stats { .. }) {
         // It would not fit below the board, and is not about it.
         let lines = panel_lines(app, area.width);
         draw_lines(frame.buffer_mut(), area, lines);
@@ -377,6 +378,7 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                 lines.push(key_line("Esc", lang.pick("回到棋盘", "Back to the board")));
             }
         }
+        Panel::Stats { stats, streak } => lines = stats_lines(stats, *streak, lang, width),
         Panel::NewGame => {
             lines.push(lang.pick("开始新游戏", "New game").bold().into());
             lines.push(Line::default());
@@ -484,11 +486,65 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                 lang.pick("新游戏、每日一题", "New game, daily puzzle"),
             ));
             lines.push(key_line(
+                "b",
+                lang.pick("战绩和最佳用时", "Best times and streak"),
+            ));
+            lines.push(key_line(
                 "q",
                 lang.pick("退出，进度会保存", "Quit (progress is saved)"),
             ));
         }
     }
+    lines
+}
+
+fn stats_lines(stats: &Stats, streak: u32, lang: Lang, width: u16) -> Vec<Line<'static>> {
+    // Padded here, as `format!` counts characters and not their width.
+    let row = |name: &str, solved: &str, best: &str| {
+        let space =
+            |text: &str, width: usize| " ".repeat(width.saturating_sub(Span::raw(text).width()));
+        format!(
+            "{name}{}{}{solved}{}{best}",
+            space(name, 12),
+            space(solved, 8),
+            space(best, 11)
+        )
+    };
+    let mut lines = vec![
+        lang.pick("战绩", "Statistics").bold().into(),
+        Line::default(),
+        row(
+            "",
+            lang.pick("完成", "Solved"),
+            lang.pick("最佳用时", "Best time"),
+        )
+        .dim()
+        .into(),
+    ];
+    for category in Category::ALL {
+        let (chinese, english) = match category {
+            Category::Level(difficulty) => level(difficulty),
+            Category::Daily => ("每日一题", "Daily puzzle"),
+        };
+        let tally = stats.tally(category);
+        let best = tally.best.map_or_else(|| "–".to_owned(), format_time);
+        let name = lang.pick(chinese, english);
+        lines.push(row(name, &tally.solved.to_string(), &best).into());
+    }
+    lines.push(Line::default());
+    let longest = stats.longest_streak();
+    let days = match lang {
+        Lang::Chinese => format!("每日一题连续 {streak} 天，最长 {longest} 天。"),
+        Lang::English => format!("Daily puzzles in a row: {streak}. Longest: {longest}."),
+    };
+    lines.extend(wrapped(&days, width));
+    let note = lang.pick(
+        "最佳用时只算没用提示的局。",
+        "Best times are without hints.",
+    );
+    lines.extend(wrapped(note, width));
+    lines.push(Line::default());
+    lines.push(key_line("Esc", lang.pick("回到棋盘", "Back to the board")));
     lines
 }
 
@@ -724,6 +780,52 @@ mod tests {
             assert!(screen.contains(title), "{screen}");
         }
         assert_eq!(format_time(Duration::from_secs(65)), "1:05");
+    }
+
+    #[test]
+    fn statistics_line_up() {
+        let mut stats = Stats::default();
+        for (seconds, day) in [(3723, None), (65, NaiveDate::from_ymd_opt(2026, 1, 2))] {
+            let details = Details {
+                time: Some(Duration::from_secs(seconds)),
+                date: day,
+                ..Details::default()
+            };
+            stats.add_win(Difficulty::Easy, details);
+        }
+        for (lang, rows) in [
+            (
+                Lang::Chinese,
+                [
+                    "                完成   最佳用时",
+                    "简单               1    1:02:03",
+                    "普通               0          –",
+                    "每日一题           1       1:05",
+                    "每日一题连续 1 天，最长 1 天。",
+                    "回到棋盘",
+                ],
+            ),
+            (
+                Lang::English,
+                [
+                    "              Solved  Best time",
+                    "Easy               1    1:02:03",
+                    "Normal             0          –",
+                    "Daily puzzle       1       1:05",
+                    "Best times are without hints.",
+                    "Back to the board",
+                ],
+            ),
+        ] {
+            let mut app = app_in(lang);
+            app.panel = Panel::Stats { stats, streak: 1 };
+            for (width, height) in [(80, 24), (100, 40), (40, 24)] {
+                let screen = text(&render(&app, width, height));
+                for row in rows {
+                    assert!(screen.contains(row), "no {row:?} in\n{screen}");
+                }
+            }
+        }
     }
 
     #[test]

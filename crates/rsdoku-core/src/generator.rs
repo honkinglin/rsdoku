@@ -14,13 +14,15 @@ pub enum Difficulty {
     Easy,
     /// Also needs naked singles. 32 clues.
     Normal,
-    /// Also needs at least one harder technique. 28 clues.
+    /// Also needs locked candidates, pairs, triples or an X-wing. 28 clues.
     Hard,
+    /// Also needs a skyscraper, an XY-wing or a swordfish. 26 clues.
+    Expert,
 }
 
 impl Difficulty {
     /// All difficulties, easiest first.
-    pub const ALL: [Self; 3] = [Self::Easy, Self::Normal, Self::Hard];
+    pub const ALL: [Self; 4] = [Self::Easy, Self::Normal, Self::Hard, Self::Expert];
 
     /// The exact number of clues in puzzles of this difficulty.
     pub const fn clues(self) -> usize {
@@ -28,17 +30,18 @@ impl Difficulty {
             Self::Easy => 40,
             Self::Normal => 32,
             Self::Hard => 28,
+            Self::Expert => 26,
         }
     }
 
     /// The difficulty of any puzzle, judged by its [rating](rate) alone.
-    /// Puzzles that need harder techniques than these count as hard.
+    /// Puzzles that need harder techniques than these count as expert.
     pub fn of(givens: &Board) -> Self {
         let rating = rate(givens);
         Self::ALL
             .into_iter()
             .find(|difficulty| rating.is_some_and(|r| difficulty.techniques().contains(&r)))
-            .unwrap_or(Self::Hard)
+            .unwrap_or(Self::Expert)
     }
 
     /// The possible [ratings](rate) of puzzles of this difficulty.
@@ -47,6 +50,7 @@ impl Difficulty {
             Self::Easy => Technique::HiddenSingle..=Technique::HiddenSingle,
             Self::Normal => Technique::NakedSingle..=Technique::NakedSingle,
             Self::Hard => Technique::LockedCandidates..=Technique::XWing,
+            Self::Expert => Technique::Skyscraper..=Technique::Swordfish,
         }
     }
 }

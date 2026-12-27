@@ -57,6 +57,30 @@ const LESSONS: Lesson[] = [
       "A digit has just two places left in each of two rows, and they are in the same two columns. The four cells form a rectangle, and the digit must take two opposite corners, so you can rule it out in the rest of both columns. Rows and columns can swap roles.",
     ],
   },
+  {
+    example: "Skyscraper",
+    level: ["专家题会用到", "Used in expert puzzles"],
+    text: [
+      "一个数字在两行里都只剩两个位置，而且其中一头在同一列。这一列只能放一个，所以另外两头至少有一格是它。凡是和这两格都同行、同列或同宫的格子，都可以排除它。换成两列也一样。",
+      "A digit has just two places left in each of two rows, and one end of each is in the same column. That column can take only one, so at least one of the other two ends has the digit. You can rule it out in every cell that shares a row, column or box with both ends. Two columns work the same way.",
+    ],
+  },
+  {
+    example: "XyWing",
+    level: ["专家题会用到", "Used in expert puzzles"],
+    text: [
+      "找一个只剩两个候选的格子，比如 1 和 2，再找两个和它同行、同列或同宫的格子，一个只剩 1 和 3，另一个只剩 2 和 3。不管中间那格填 1 还是 2，两边总有一格是 3。凡是和这两格都同行、同列或同宫的格子，都可以排除 3。",
+      "Find a cell with two candidates, say 1 and 2, and two cells that each share a row, column or box with it: one with 1 and 3, the other with 2 and 3. Whether the first is 1 or 2, one of the others is 3. You can rule out 3 in every cell that shares a row, column or box with both of them.",
+    ],
+  },
+  {
+    example: "Swordfish",
+    level: ["专家题会用到", "Used in expert puzzles"],
+    text: [
+      "把 X-Wing 从两行扩大到三行：一个数字在三行里都只剩两三个位置，而且全都落在相同的三列。这三列必定各由其中一行占住，所以三列的其他格子都可以排除它。行和列互换也一样。这一招很少用到。",
+      "An X-wing with three rows: a digit has two or three places left in each of them, all within the same three columns. Each row takes one of the columns, so you can rule the digit out in the rest of all three. Rows and columns can swap roles. You will rarely need this one.",
+    ],
+  },
 ];
 
 const SOLVED =

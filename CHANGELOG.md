@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A fourth difficulty, expert, which takes a skyscraper, an XY-wing or a swordfish.
+  Hints and the guide explain all three. Seeds give the same easy, normal and
+  hard puzzles as before.
 - Statistics in the terminal, with best times and a streak of daily puzzles.
   Press `b`. For a game begun in an earlier version, the time does not count as a
   best time, as there may have been hints.

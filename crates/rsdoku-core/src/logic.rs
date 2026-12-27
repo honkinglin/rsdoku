@@ -26,11 +26,23 @@ pub enum Technique {
     /// removed from the rest of those columns; or the same with rows and
     /// columns swapped.
     XWing,
+    /// In two rows a digit fits only in two columns, one of which they share.
+    /// At least one of the two cells outside that column holds the digit, so
+    /// it can be removed from all cells that share a unit with both; or the
+    /// same with rows and columns swapped.
+    Skyscraper,
+    /// A cell has two possible digits. Two other cells each share a unit with
+    /// it, and can hold one of those digits or a third. One of the two must
+    /// hold the third, so it can be removed from all cells that share a unit
+    /// with both.
+    XyWing,
+    /// Like [`XWing`](Self::XWing), with three rows and three columns.
+    Swordfish,
 }
 
 impl Technique {
     /// All techniques, easiest first.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::HiddenSingle,
         Self::NakedSingle,
         Self::LockedCandidates,
@@ -39,6 +51,9 @@ impl Technique {
         Self::NakedTriple,
         Self::HiddenTriple,
         Self::XWing,
+        Self::Skyscraper,
+        Self::XyWing,
+        Self::Swordfish,
     ];
 }
 
@@ -85,12 +100,15 @@ impl Unit {
 pub struct Step {
     /// The reasoning used.
     pub technique: Technique,
-    /// Where the pattern is. Empty for a naked single. For locked candidates,
-    /// the unit the digit is confined to, then the unit it is removed from.
-    /// For an X-wing, the two lines the digit is confined to, then the two
-    /// lines it is removed from.
+    /// Where the pattern is. Empty for a naked single and an XY-wing. For
+    /// locked candidates, the unit the digit is confined to, then the unit it
+    /// is removed from. For an X-wing or a swordfish, the lines the digit is
+    /// confined to, then the lines it is removed from. For a skyscraper, the
+    /// two lines the digit is confined to, then the line they share.
     pub units: Vec<Unit>,
-    /// The cells that form the pattern.
+    /// The cells that form the pattern. For a skyscraper, the two in the shared
+    /// line come first, then the two of which one holds the digit. For an
+    /// XY-wing, the cell with the first two digits comes first.
     pub cells: Vec<Position>,
     /// The digits that form the pattern.
     pub digits: DigitSet,
@@ -239,7 +257,9 @@ impl Candidates {
             Technique::HiddenPair | Technique::HiddenTriple => {
                 Box::new(self.hidden_subsets(technique).into_iter())
             }
-            Technique::XWing => Box::new(self.x_wings().into_iter()),
+            Technique::XWing | Technique::Swordfish => Box::new(self.fish(technique).into_iter()),
+            Technique::Skyscraper => Box::new(self.skyscrapers().into_iter()),
+            Technique::XyWing => Box::new(self.xy_wings().into_iter()),
         }
     }
 
@@ -388,45 +408,39 @@ impl Candidates {
         steps
     }
 
-    fn x_wings(&self) -> Vec<Step> {
-        /// The lines searched, the lines crossing them, and the index of the
-        /// crossing line through a cell.
-        type Direction = (fn(usize) -> Unit, fn(usize) -> Unit, fn(Position) -> usize);
-        let directions: [Direction; 2] = [
-            (Unit::Row, Unit::Col, Position::col),
-            (Unit::Col, Unit::Row, Position::row),
-        ];
+    /// X-wings for a size of two, and swordfish for three.
+    fn fish(&self, technique: Technique) -> Vec<Step> {
+        let size = subset_size(technique);
         let mut steps = Vec::new();
-        for ((line, cross, cross_index), digit) in directions
-            .into_iter()
-            .flat_map(|direction| Digit::all().map(move |digit| (direction, digit)))
-        {
-            let pairs: Vec<(usize, Vec<Position>)> = (0..9)
-                .map(|index| (index, self.places(line(index), digit)))
-                .filter(|(_, places)| places.len() == 2)
+        for (direction, digit) in directions_and_digits() {
+            let open: Vec<(usize, Vec<Position>)> = (0..9)
+                .map(|index| (index, self.places((direction.line)(index), digit)))
+                .filter(|(_, places)| (2..=size).contains(&places.len()))
                 .collect();
-            for pair in subsets(&pairs, 2) {
-                let [(first, a), (second, b)] = pair.as_slice() else {
-                    continue;
-                };
-                if !a
+            for lines in subsets(&open, size) {
+                let cells: Vec<_> = lines
                     .iter()
-                    .zip(b)
-                    .all(|(&a, &b)| cross_index(a) == cross_index(b))
-                {
+                    .flat_map(|(_, places)| places)
+                    .copied()
+                    .collect();
+                let crossing: Vec<_> = (0..9)
+                    .filter(|&index| {
+                        cells
+                            .iter()
+                            .any(|&pos| (direction.cross_index)(pos) == index)
+                    })
+                    .map(direction.cross)
+                    .collect();
+                if crossing.len() != size {
                     continue;
                 }
-                let crossing: Vec<_> = a.iter().map(|&pos| cross(cross_index(pos))).collect();
-                let cells: Vec<_> = a.iter().chain(b).copied().collect();
                 let digits = DigitSet::from_iter([digit]);
                 let removed = self.removable(&crossing, &cells, digits);
                 if !removed.is_empty() {
+                    let lines = lines.iter().map(|&(index, _)| (direction.line)(index));
                     steps.push(Step {
-                        technique: Technique::XWing,
-                        units: [line(*first), line(*second)]
-                            .into_iter()
-                            .chain(crossing)
-                            .collect(),
+                        technique,
+                        units: lines.chain(crossing).collect(),
                         cells,
                         digits,
                         removed,
@@ -436,11 +450,126 @@ impl Candidates {
         }
         steps
     }
+
+    fn skyscrapers(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for (direction, digit) in directions_and_digits() {
+            let pairs: Vec<(usize, Vec<Position>)> = (0..9)
+                .map(|index| (index, self.places((direction.line)(index), digit)))
+                .filter(|(_, places)| places.len() == 2)
+                .collect();
+            for pair in subsets(&pairs, 2) {
+                let [(first, a), (second, b)] = pair.as_slice() else {
+                    continue;
+                };
+                for (base_a, roof_a, base_b, roof_b) in [
+                    (a[0], a[1], b[0], b[1]),
+                    (a[0], a[1], b[1], b[0]),
+                    (a[1], a[0], b[0], b[1]),
+                    (a[1], a[0], b[1], b[0]),
+                ] {
+                    let cross = (direction.cross_index)(base_a);
+                    if cross != (direction.cross_index)(base_b) {
+                        continue;
+                    }
+                    let digits = DigitSet::from_iter([digit]);
+                    let removed = self.removable_from_both(roof_a, roof_b, digits);
+                    if !removed.is_empty() {
+                        steps.push(Step {
+                            technique: Technique::Skyscraper,
+                            units: vec![
+                                (direction.line)(*first),
+                                (direction.line)(*second),
+                                (direction.cross)(cross),
+                            ],
+                            cells: vec![base_a, base_b, roof_a, roof_b],
+                            digits,
+                            removed,
+                        });
+                    }
+                }
+            }
+        }
+        steps
+    }
+
+    fn xy_wings(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for pivot in Position::all().filter(|&pos| self.get(pos).len() == 2) {
+            let pair = self.get(pivot);
+            // Cells that share exactly one of the two digits.
+            let wings: Vec<_> = pivot
+                .peers()
+                .filter(|&pos| self.get(pos).len() == 2 && self.get(pos).union(pair).len() == 3)
+                .collect();
+            for (index, &a) in wings.iter().enumerate() {
+                for &b in &wings[index + 1..] {
+                    let shared = self.get(a).intersection(self.get(b));
+                    // The digit must be new, not the one of the pivot that both
+                    // of them share with it.
+                    if shared.len() != 1 || !shared.intersection(pair).is_empty() {
+                        continue;
+                    }
+                    let removed = self.removable_from_both(a, b, shared);
+                    if !removed.is_empty() {
+                        steps.push(Step {
+                            technique: Technique::XyWing,
+                            units: Vec::new(),
+                            cells: vec![pivot, a, b],
+                            digits: pair.union(shared),
+                            removed,
+                        });
+                    }
+                }
+            }
+        }
+        steps
+    }
+
+    /// The candidates among `digits` in cells that share a unit with `a` and
+    /// one with `b`.
+    fn removable_from_both(
+        &self,
+        a: Position,
+        b: Position,
+        digits: DigitSet,
+    ) -> Vec<(Position, DigitSet)> {
+        a.peers()
+            .filter(|&pos| pos != b && b.peers().any(|peer| peer == pos))
+            .map(|pos| (pos, self.get(pos).intersection(digits)))
+            .filter(|(_, digits)| !digits.is_empty())
+            .collect()
+    }
+}
+
+/// Rows crossed by columns, or columns crossed by rows.
+#[derive(Clone, Copy)]
+struct Direction {
+    line: fn(usize) -> Unit,
+    cross: fn(usize) -> Unit,
+    /// The index of the crossing line through a cell.
+    cross_index: fn(Position) -> usize,
+}
+
+fn directions_and_digits() -> impl Iterator<Item = (Direction, Digit)> {
+    let rows = Direction {
+        line: Unit::Row,
+        cross: Unit::Col,
+        cross_index: Position::col,
+    };
+    let cols = Direction {
+        line: Unit::Col,
+        cross: Unit::Row,
+        cross_index: Position::row,
+    };
+    [rows, cols]
+        .into_iter()
+        .flat_map(|direction| Digit::all().map(move |digit| (direction, digit)))
 }
 
 const fn subset_size(technique: Technique) -> usize {
     match technique {
-        Technique::NakedTriple | Technique::HiddenTriple => 3,
+        Technique::NakedTriple | Technique::HiddenTriple | Technique::Swordfish => 3,
         _ => 2,
     }
 }

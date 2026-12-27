@@ -18,10 +18,11 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Level(Difficulty::Easy),
         Self::Level(Difficulty::Normal),
         Self::Level(Difficulty::Hard),
+        Self::Level(Difficulty::Expert),
         Self::Daily,
     ];
 
@@ -31,6 +32,7 @@ impl Category {
             Self::Level(Difficulty::Easy) => "easy",
             Self::Level(Difficulty::Normal) => "normal",
             Self::Level(Difficulty::Hard) => "hard",
+            Self::Level(Difficulty::Expert) => "expert",
             Self::Daily => "daily",
         }
     }
@@ -40,7 +42,8 @@ impl Category {
             Self::Level(Difficulty::Easy) => 0,
             Self::Level(Difficulty::Normal) => 1,
             Self::Level(Difficulty::Hard) => 2,
-            Self::Daily => 3,
+            Self::Level(Difficulty::Expert) => 3,
+            Self::Daily => 4,
         }
     }
 }
@@ -62,7 +65,7 @@ struct Streak {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
-    tallies: [Tally; 4],
+    tallies: [Tally; 5],
     streak: Option<Streak>,
 }
 
@@ -274,6 +277,6 @@ mod tests {
             let kept = fs::read_to_string(folder.path().join("stats.damaged"));
             assert_eq!(kept.unwrap(), damage);
         }
-        assert_eq!(Stats::parse("expert 3 5"), Some(Stats::default()), "later");
+        assert_eq!(Stats::parse("extreme 3 5"), Some(Stats::default()), "later");
     }
 }

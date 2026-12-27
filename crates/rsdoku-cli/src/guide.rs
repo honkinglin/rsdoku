@@ -70,6 +70,30 @@ const CHINESE: &[Page] = &[
             "行和列互换也一样。",
         ],
     },
+    Page {
+        title: "摩天楼（专家题会用到）",
+        paragraphs: &[
+            "一个数字在两行里都只剩两个位置，而且其中一头在同一列。",
+            "这一列只能放一个，所以另外两头至少有一格是它。",
+            "凡是和这两格都同行、同列或同宫的格子，都可以排除它。换成两列也一样。",
+        ],
+    },
+    Page {
+        title: "XY-Wing（专家题会用到）",
+        paragraphs: &[
+            "找一个只剩 1 和 2 的格子，再找两个和它同行、同列或同宫的格子，一个只剩 1 和 3，另一个只剩 2 和 3。",
+            "不管中间那格填几，两边总有一格是 3。",
+            "凡是和这两格都同行、同列或同宫的格子，都可以排除 3。",
+        ],
+    },
+    Page {
+        title: "剑鱼（专家题偶尔会用到）",
+        paragraphs: &[
+            "把 X-Wing 从两行扩大到三行。",
+            "一个数字在三行里都只剩两三个位置，而且全都落在相同的三列，这三列的其他格子就可以排除它。",
+            "行和列互换也一样。",
+        ],
+    },
 ];
 
 const ENGLISH: &[Page] = &[
@@ -125,6 +149,30 @@ const ENGLISH: &[Page] = &[
         paragraphs: &[
             "A digit has two places left in each of two rows, in the same two columns.",
             "The four cells form a rectangle, and the digit takes two opposite corners. Rule it out in the rest of both columns.",
+            "Rows and columns can swap roles.",
+        ],
+    },
+    Page {
+        title: "Skyscraper (expert puzzles)",
+        paragraphs: &[
+            "A digit has two places left in each of two rows, and one end of each is in the same column.",
+            "That column takes only one, so at least one of the other two ends has the digit.",
+            "Rule it out in cells that share a row, column or box with both ends. Two columns work the same way.",
+        ],
+    },
+    Page {
+        title: "XY-wing (expert puzzles)",
+        paragraphs: &[
+            "Find a cell with only 1 and 2, and two cells that share a row, column or box with it: one with 1 and 3, one with 2 and 3.",
+            "Whatever the first is, one of the others is 3.",
+            "Rule out 3 in cells that share a row, column or box with both of them.",
+        ],
+    },
+    Page {
+        title: "Swordfish (some expert puzzles)",
+        paragraphs: &[
+            "An X-wing with three rows.",
+            "A digit has two or three places left in each of them, all in the same three columns. Rule it out in the rest of those columns.",
             "Rows and columns can swap roles.",
         ],
     },

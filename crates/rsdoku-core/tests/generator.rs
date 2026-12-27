@@ -33,6 +33,11 @@ fn hard_puzzles_are_unique_and_hard() {
 }
 
 #[test]
+fn expert_puzzles_are_unique_and_expert() {
+    check_puzzles(Difficulty::Expert);
+}
+
+#[test]
 fn clues_without_exactly_one_solution_are_rejected() {
     assert_eq!(Puzzle::from_givens(Board::EMPTY), None);
     let conflicting: Board = format!("55{}", ".".repeat(79)).parse().unwrap();
@@ -63,6 +68,10 @@ fn seeds_are_stable_across_releases() {
         (
             Difficulty::Hard,
             "..7....6.....7.1......98....845.7..6.7.....536.54...8..........76....345.9.3.58.1",
+        ),
+        (
+            Difficulty::Expert,
+            ".......36.9.6.2...3....7...48.59......9.86.........3..1.8...9..9.6.2.85.73.....4.",
         ),
     ];
     for (difficulty, givens) in expected {

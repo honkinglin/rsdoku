@@ -14,6 +14,7 @@ pub enum Difficulty {
     Easy,
     Normal,
     Hard,
+    Expert,
 }
 
 impl From<Difficulty> for core::Difficulty {
@@ -22,6 +23,7 @@ impl From<Difficulty> for core::Difficulty {
             Difficulty::Easy => Self::Easy,
             Difficulty::Normal => Self::Normal,
             Difficulty::Hard => Self::Hard,
+            Difficulty::Expert => Self::Expert,
         }
     }
 }
@@ -32,6 +34,7 @@ impl From<core::Difficulty> for Difficulty {
             core::Difficulty::Easy => Self::Easy,
             core::Difficulty::Normal => Self::Normal,
             core::Difficulty::Hard => Self::Hard,
+            core::Difficulty::Expert => Self::Expert,
         }
     }
 }
@@ -58,6 +61,9 @@ pub enum Technique {
     NakedTriple,
     HiddenTriple,
     XWing,
+    Skyscraper,
+    XyWing,
+    Swordfish,
 }
 
 impl From<core::Technique> for Technique {
@@ -71,6 +77,9 @@ impl From<core::Technique> for Technique {
             core::Technique::NakedTriple => Self::NakedTriple,
             core::Technique::HiddenTriple => Self::HiddenTriple,
             core::Technique::XWing => Self::XWing,
+            core::Technique::Skyscraper => Self::Skyscraper,
+            core::Technique::XyWing => Self::XyWing,
+            core::Technique::Swordfish => Self::Swordfish,
         }
     }
 }
@@ -85,7 +94,8 @@ pub struct HintStep {
     /// `18..27` for boxes. The order is described on `Step::units` in the core.
     #[wasm_bindgen(readonly)]
     pub units: Vec<u8>,
-    /// The cells that form the pattern.
+    /// The cells that form the pattern. The order is described on
+    /// `Step::cells` in the core.
     #[wasm_bindgen(readonly)]
     pub cells: Vec<u8>,
     /// For each cell on the board, the digits of the pattern it can hold, in

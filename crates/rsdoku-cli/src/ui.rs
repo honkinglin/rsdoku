@@ -125,6 +125,7 @@ const fn level(difficulty: Difficulty) -> (&'static str, &'static str) {
         Difficulty::Easy => ("简单", "Easy"),
         Difficulty::Normal => ("普通", "Normal"),
         Difficulty::Hard => ("困难", "Hard"),
+        Difficulty::Expert => ("专家", "Expert"),
     }
 }
 
@@ -407,6 +408,7 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             lines.push(key_line("1", lang.pick("简单", "Easy")));
             lines.push(key_line("2", lang.pick("普通", "Normal")));
             lines.push(key_line("3", lang.pick("困难", "Hard")));
+            lines.push(key_line("4", lang.pick("专家", "Expert")));
             lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
         Panel::Shared(_) => {
@@ -716,6 +718,41 @@ mod tests {
             .iter()
             .filter(|cell| cell.modifier.contains(Modifier::CROSSED_OUT));
         assert_eq!(crossed_out.count(), 4);
+    }
+
+    #[test]
+    fn expert_hints_fit() {
+        for (puzzle, chinese, english) in [
+            (
+                "184..2...5.9.168426.248..15.....4.9149..215..713695284...163....67.481.33.12...68",
+                "摩天楼",
+                "Skyscraper",
+            ),
+            (
+                "782156943149.....6536942..79516.4.72274.1....86372.4..69...1...318.9....42..63...",
+                "XY-Wing",
+                "XY-wing",
+            ),
+            (
+                ".872613...21.937683.67.8.1276...2831.18637.4..5381..7.1..386..7675.2.18383.175...",
+                "剑鱼",
+                "Swordfish",
+            ),
+        ] {
+            for lang in [Lang::Chinese, Lang::English] {
+                let game = Game::new(puzzle.parse().unwrap());
+                let mut app = App::new(game, Details::new_game(), lang);
+                app.on_key(KeyEvent::from(KeyCode::Char('?')));
+                let screen = text(&render(&app, 80, 24));
+                for part in [
+                    lang.pick(chinese, english),
+                    lang.pick("Esc     收起", "Esc     Close"),
+                    lang.pick("排除 ", "Not "),
+                ] {
+                    assert!(screen.contains(part), "no {part:?} in\n{screen}");
+                }
+            }
+        }
     }
 
     #[test]

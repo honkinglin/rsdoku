@@ -108,6 +108,7 @@ guessing:
 | Easy | 40 | Hidden single |
 | Normal | 32 | Naked single |
 | Hard | 28 | Locked candidates, pairs, triples or X-wing |
+| Expert | 26 | Skyscraper, XY-wing or swordfish |
 
 ## Development
 

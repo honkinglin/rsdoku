@@ -1,5 +1,7 @@
 //! Explains hint steps in words.
 
+use std::array;
+
 use rsdoku_core::{DigitSet, Position, Step, Technique, Unit};
 
 use crate::lang::Lang;
@@ -14,6 +16,9 @@ pub fn name_technique(technique: Technique, lang: Lang) -> &'static str {
         Technique::NakedTriple => ("显性三数组", "Naked triple"),
         Technique::HiddenTriple => ("隐性三数组", "Hidden triple"),
         Technique::XWing => ("X-Wing", "X-wing"),
+        Technique::Skyscraper => ("摩天楼", "Skyscraper"),
+        Technique::XyWing => ("XY-Wing", "XY-wing"),
+        Technique::Swordfish => ("剑鱼", "Swordfish"),
     };
     lang.pick(chinese, english)
 }
@@ -24,18 +29,29 @@ pub fn explain(step: &Step, is_first: bool, lang: Lang) -> String {
         let unit = step.units.get(index).copied();
         unit.map_or(String::new(), |unit| name_unit(unit, lang))
     };
-    let units = [unit(0), unit(1), unit(2), unit(3)];
-    let cell = step.cells.first().copied();
-    let cell = cell.map_or(String::new(), |cell| name_cell(cell, lang));
+    let cell = |index: usize| {
+        let cell = step.cells.get(index).copied();
+        cell.map_or(String::new(), |cell| name_cell(cell, lang))
+    };
+    let units = array::from_fn(unit);
+    let cells = array::from_fn(cell);
     match lang {
-        Lang::Chinese => explain_in_chinese(step, is_first, &units, &cell),
-        Lang::English => explain_in_english(step, is_first, &units, &cell),
+        Lang::Chinese => explain_in_chinese(step, is_first, &units, &cells),
+        Lang::English => explain_in_english(step, is_first, &units, &cells),
     }
 }
 
-fn explain_in_chinese(step: &Step, is_first: bool, units: &[String; 4], cell: &str) -> String {
-    let [first, second, third, fourth] = units;
+fn explain_in_chinese(
+    step: &Step,
+    is_first: bool,
+    units: &[String; 6],
+    cells: &[String; 4],
+) -> String {
+    let [first, second, third, fourth, fifth, sixth] = units;
+    let [cell, cell_b, cell_c, cell_d] = cells;
     let digits = name_digits(step.digits, Lang::Chinese);
+    let (pair, shared) = split_digits(step);
+    let pair = join(pair, " 或 ");
     let count = if step.cells.len() == 2 { "两" } else { "三" };
 
     match step.technique {
@@ -60,12 +76,29 @@ fn explain_in_chinese(step: &Step, is_first: bool, units: &[String; 4], cell: &s
                 "{digits} 在{first}和{second}都只能填在{third}或{fourth}，两处必定各占一个，所以{third}和{fourth}的其他格子不能是 {digits}。"
             )
         }
+        Technique::Skyscraper => format!(
+            "{digits} 在{first}和{second}都只剩两个位置，其中各有一个在{third}。{third}只能有一个 {digits}，所以{cell_c}和{cell_d}至少有一格是 {digits}。凡是和这两格都同行、同列或同宫的格子，不能是 {digits}。"
+        ),
+        Technique::XyWing => format!(
+            "{cell}只能是 {pair}。不管是哪个，{cell_b}和{cell_c}总有一格只剩 {shared}。凡是和这两格都同行、同列或同宫的格子，不能是 {shared}。"
+        ),
+        Technique::Swordfish => format!(
+            "{digits} 在{first}、{second}和{third}都只能填在{fourth}、{fifth}或{sixth}，三处必定各占一个，所以{fourth}、{fifth}和{sixth}的其他格子不能是 {digits}。"
+        ),
     }
 }
 
-fn explain_in_english(step: &Step, is_first: bool, units: &[String; 4], cell: &str) -> String {
-    let [first, second, third, fourth] = units;
+fn explain_in_english(
+    step: &Step,
+    is_first: bool,
+    units: &[String; 6],
+    cells: &[String; 4],
+) -> String {
+    let [first, second, third, fourth, fifth, sixth] = units;
+    let [cell, cell_b, cell_c, cell_d] = cells;
     let digits = name_digits(step.digits, Lang::English);
+    let (pair, shared) = split_digits(step);
+    let pair = list_in_english(pair, "or");
     let count = if step.cells.len() == 2 {
         "two"
     } else {
@@ -93,7 +126,25 @@ fn explain_in_english(step: &Step, is_first: bool, units: &[String; 4], cell: &s
         Technique::XWing => format!(
             "In {first} and {second}, {digits} can only go in {third} or {fourth}. They must take one each, so {digits} is ruled out in the rest of {third} and {fourth}."
         ),
+        Technique::Skyscraper => format!(
+            "In {first} and {second}, {digits} has two places each, and one of each is in {third}. Only one of those can be {digits}, so {cell_c} or {cell_d} must be. That rules out {digits} in every cell that shares a row, column or box with each of the two."
+        ),
+        Technique::XyWing => format!(
+            "The cell in {cell} is {pair}. Either way, {cell_b} or {cell_c} is left with only {shared}. That rules out {shared} in every cell that shares a row, column or box with each of the two."
+        ),
+        Technique::Swordfish => format!(
+            "In {first}, {second} and {third}, {digits} can only go in {fourth}, {fifth} or {sixth}. They must take one each, so {digits} is ruled out in the rest of {fourth}, {fifth} and {sixth}."
+        ),
     }
+}
+
+/// For an XY-wing, the two digits of its first cell, and the digit that the
+/// other two cells share.
+fn split_digits(step: &Step) -> (DigitSet, String) {
+    let removed = step.removed.iter();
+    let removed = removed.fold(DigitSet::EMPTY, |all, &(_, digits)| all.union(digits));
+    let pair = step.digits.intersection(removed.complement());
+    (pair, join(removed, ""))
 }
 
 pub fn name_cell(pos: Position, lang: Lang) -> String {

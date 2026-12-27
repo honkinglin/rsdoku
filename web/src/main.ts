@@ -23,13 +23,15 @@ const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
   [Difficulty.Easy]: ["简单", "Easy"],
   [Difficulty.Normal]: ["普通", "Normal"],
   [Difficulty.Hard]: ["困难", "Hard"],
+  [Difficulty.Expert]: ["专家", "Expert"],
 };
 const CATEGORIES: Record<Difficulty, Category> = {
   [Difficulty.Easy]: "easy",
   [Difficulty.Normal]: "normal",
   [Difficulty.Hard]: "hard",
+  [Difficulty.Expert]: "expert",
 };
-const LEVEL_ORDER = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
+const LEVEL_ORDER = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Expert];
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CENTER = 40;
 

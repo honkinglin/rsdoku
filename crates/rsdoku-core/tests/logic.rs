@@ -33,7 +33,7 @@ fn a_nearly_full_unit_gives_a_hidden_single() {
 
 /// For each technique, a position whose next placement needs it and nothing
 /// harder.
-const EXAMPLES: [(Technique, &str); 8] = [
+const EXAMPLES: [(Technique, &str); 11] = [
     (
         Technique::HiddenSingle,
         ".24..8........9.84..5...7...46...921......6...39.61...57...4...69..325.......53..",
@@ -65,6 +65,18 @@ const EXAMPLES: [(Technique, &str); 8] = [
     (
         Technique::XWing,
         "..3.9..8.95.4.81...2..63495.7.8.49....29.675...9.........68952.295347861.6...13.9",
+    ),
+    (
+        Technique::Skyscraper,
+        "184..2...5.9.168426.248..15.....4.9149..215..713695284...163....67.481.33.12...68",
+    ),
+    (
+        Technique::XyWing,
+        "782156943149.....6536942..79516.4.72274.1....86372.4..69...1...318.9....42..63...",
+    ),
+    (
+        Technique::Swordfish,
+        ".872613...21.937683.67.8.1276...2831.18637.4..5381..7.1..386..7675.2.18383.175...",
     ),
 ];
 

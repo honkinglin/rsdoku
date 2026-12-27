@@ -157,6 +157,7 @@ impl App {
             KeyCode::Char('1') => Action::NewGame(Difficulty::Easy),
             KeyCode::Char('2') => Action::NewGame(Difficulty::Normal),
             KeyCode::Char('3') => Action::NewGame(Difficulty::Hard),
+            KeyCode::Char('4') => Action::NewGame(Difficulty::Expert),
             KeyCode::Char('d') => Action::Daily,
             KeyCode::Char('b') if self.details.date.is_some() => Action::Back,
             KeyCode::Esc | KeyCode::Char('g' | 'q') => {
@@ -420,8 +421,8 @@ mod tests {
     }
 
     #[test]
-    fn following_hints_wins_a_hard_game() {
-        let mut app = app(Difficulty::Hard);
+    fn following_hints_wins_an_expert_game() {
+        let mut app = app(Difficulty::Expert);
         let mut explained = 0;
         while !app.game.is_solved() {
             press(&mut app, KeyCode::Char('?'));

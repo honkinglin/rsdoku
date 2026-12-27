@@ -1,6 +1,6 @@
 // Imports nothing, so that the tests can load it without a build.
 
-export type Category = "easy" | "normal" | "hard" | "daily";
+export type Category = "easy" | "normal" | "hard" | "expert" | "daily";
 
 export interface Tally {
   solved: number;
@@ -25,7 +25,13 @@ export interface Win {
 
 export function noStats(): Stats {
   return {
-    tallies: { easy: { solved: 0 }, normal: { solved: 0 }, hard: { solved: 0 }, daily: { solved: 0 } },
+    tallies: {
+      easy: { solved: 0 },
+      normal: { solved: 0 },
+      hard: { solved: 0 },
+      expert: { solved: 0 },
+      daily: { solved: 0 },
+    },
     streak: { last: "", length: 0, longest: 0 },
   };
 }

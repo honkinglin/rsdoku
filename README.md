@@ -12,18 +12,21 @@ hints that explain their reasoning.
   <img src="docs/hint.en.png" width="68%" alt="A hint explains an X-wing and marks it on the board">
   <img src="docs/mobile.en.png" width="28%" alt="The game on a phone">
 </p>
+<p>
+  <img src="docs/learn.en.png" width="97%" alt="A lesson with an example and a question to answer">
+</p>
 
 - **Hints that teach.** Each one names the technique, explains it step by step
   and marks it on the board.
-- **A guide for beginners.** It covers the rules and each technique, with worked
-  examples in the browser.
+- **Lessons for beginners.** They cover the rules and each technique. In the
+  browser, each technique has a worked example and practice that never runs out.
 - **No guessing.** Every puzzle has one solution that logic alone can reach, and
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links.** Everyone gets the same puzzle each day, in the
   browser and the terminal, and any puzzle can be shared as a link.
 - **Times and statistics.** See your best times without hints, and how many daily
   puzzles you solved in a row. The browser and the terminal each keep their own.
-- **Dark mode** in the browser, following your system.
+- **Dark mode** in the browser, following your system or your choice.
 - **Works offline.** After the first visit, the web game opens without a network,
   and it can be installed like an app.
 - **Notes that keep themselves tidy.** Note all candidates at once, and filling in

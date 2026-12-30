@@ -1,12 +1,21 @@
+import "@fontsource/atkinson-hyperlegible/latin-400.css";
 import "@fontsource/atkinson-hyperlegible/latin-700.css";
-import "@fontsource/patrick-hand/latin-400.css";
 import "./style.css";
 import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
 import { dailyPuzzle, nameDate, today } from "./daily";
-import { buildGrid, hintNotes, noteElement } from "./grid";
-import { fillGuide } from "./guide";
+import {
+  buildGrid,
+  followArrow,
+  hintNotes,
+  makeInteractive,
+  noteElement,
+  setDigit,
+} from "./grid";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { pick, switchLanguage } from "./language";
+import { showLesson } from "./learn";
+import { lessonFor } from "./lessons";
+import { pop, shake, sweep } from "./motion";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { type Category, addWin, currentStreak, formatTime } from "./stats";
 import {
@@ -18,6 +27,7 @@ import {
   storeStats,
   storeTime,
 } from "./storage";
+import { isDark, startTheme, switchTheme } from "./theme";
 
 const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
   [Difficulty.Easy]: ["简单", "Easy"],
@@ -52,21 +62,27 @@ const redoButton = element<HTMLButtonElement>("redo");
 const hintButton = element<HTMLButtonElement>("hint");
 const hintPanel = element("hint-panel");
 const hintNext = element<HTMLButtonElement>("hint-next");
-const newDialog = element<HTMLDialogElement>("new-dialog");
-const guide = element<HTMLDialogElement>("guide");
+const levels = element("levels");
 const statsDialog = element<HTMLDialogElement>("stats-dialog");
-const linkDialog = element<HTMLDialogElement>("link-dialog");
+const winDialog = element<HTMLDialogElement>("win-dialog");
+const replaceDialog = element<HTMLDialogElement>("replace-dialog");
 
+type Page = "play" | "daily" | "learn";
+
+/** Missing only while nothing but lessons has been opened. */
 let session: Session;
 let difficulty: Difficulty;
-/** A puzzle from a link, waiting for the player to agree to open it. */
-let linkedGame: Game | null = null;
+let page: Page = "play";
+/** What to do once the player agrees to give up the current game. */
+let replaceGame: (() => void) | null = null;
 /** When the clock was last brought up to date. */
 let lastTick = performance.now();
 let selected = CENTER;
 let notesMode = false;
 /** The steps being explained and which one is showing. */
 let hint: { steps: HintStep[]; index: number } | null = null;
+/** The digits on display. */
+let shown: ArrayLike<number> = [];
 /** Wrong digits pointed out when a hint was asked for. */
 let mistakes = new Set<number>();
 
@@ -75,27 +91,19 @@ const digitKeys = buildKeypad();
 
 function buildBoard(): HTMLElement[] {
   const cells = buildGrid(board);
-  for (const row of board.children) row.setAttribute("role", "row");
-  cells.forEach((cell, index) => {
-    cell.setAttribute("role", "gridcell");
-    cell.addEventListener("click", () => select(index));
-  });
+  makeInteractive(board, cells, select);
   return cells;
 }
 
 function buildKeypad(): HTMLButtonElement[] {
-  const addKey = (label: string | Node, action: () => void) => {
+  return DIGITS.map((digit) => {
     const key = document.createElement("button");
     key.type = "button";
-    key.append(label);
-    key.addEventListener("click", action);
+    key.append(String(digit), document.createElement("small"));
+    key.addEventListener("click", () => enter(digit));
     keypad.append(key);
     return key;
-  };
-  const keys = DIGITS.map((digit) => addKey(String(digit), () => enter(digit)));
-  const eraseLabel = element<HTMLTemplateElement>("erase-label").content;
-  addKey(eraseLabel, erase).classList.add("erase");
-  return keys;
+  });
 }
 
 function select(index: number) {
@@ -118,26 +126,93 @@ function erase() {
 function finishMove(result: MoveResult) {
   if (result === MoveResult.GivenCell) {
     status.textContent = pick("这是题目给出的数字，不能改", "This digit is part of the puzzle");
+    shake(cells[selected]);
   } else if (result === MoveResult.FilledCell) {
     status.textContent = pick("先擦除这个数字，再记笔记", "Erase the digit before adding notes");
   } else {
-    gameChanged(countWin());
+    const before = shown;
+    const win = countWin();
+    gameChanged(win?.news);
+    animateMove(before, win);
   }
 }
 
-/** Adds the game to the statistics if it has just been solved. Returns what is
-    worth telling about it. */
-function countWin(): string {
+/** Answers a digit that was filled in. `before` holds the digits from before. */
+function animateMove(before: ArrayLike<number>, win: Win | null) {
+  const digits = shown;
+  if (digits[selected] === before[selected] || !digits[selected]) return;
+  pop(cells[selected]);
+  const all = cells.map((_, index) => index);
+  if (session.game.isSolved()) {
+    const time = sweep(cells, all, selected);
+    const { game } = session;
+    // Unless the player is already somewhere else by then.
+    const isStillHere = () =>
+      session.game === game && page !== "learn" && !document.querySelector("dialog[open]");
+    if (win) setTimeout(() => isStillHere() && showWin(win), time);
+    return;
+  }
+  const finished = Array.from({ length: 27 }, (_, unit) => unit)
+    .filter((unit) => unitContains(unit, selected))
+    .map((unit) => all.filter((index) => unitContains(unit, index)))
+    .filter((unit) => new Set(unit.map((index) => digits[index]).filter(Boolean)).size === 9);
+  sweep(cells, [...new Set(finished.flat())], selected);
+}
+
+interface Win {
+  /** What is worth telling about it, or empty. */
+  news: string;
+  isRecord: boolean;
+  best: number | undefined;
+  /** Daily puzzles solved on days in a row. */
+  days: number;
+}
+
+/** Adds the game to the statistics if it has just been solved. */
+function countWin(): Win | null {
   const { game, slot, seconds, hinted = false, date } = session;
-  if (!game.isSolved() || session.counted) return "";
+  if (!game.isSolved() || session.counted) return null;
   session.counted = true;
   const category = slot === "daily" ? "daily" : CATEGORIES[difficulty];
   const stats = readStats();
   const isRecord = addWin(stats, { category, seconds, hinted, date });
   storeStats(stats);
-  if (isRecord) return pick("，新纪录！", " A new best!");
   const days = date ? currentStreak(stats, date) : 0;
-  return days > 1 ? pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`) : "";
+  let news = "";
+  if (isRecord) news = pick("，新纪录！", " A new best!");
+  else if (days > 1) news = pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`);
+  return { news, isRecord, best: stats.tallies[category].best, days };
+}
+
+function showWin({ isRecord, best, days }: Win) {
+  const { seconds, hinted, date } = session;
+  const time = element("win-time");
+  time.hidden = seconds === undefined;
+  time.textContent = formatTime(seconds ?? 0);
+  element("win-level").textContent = date
+    ? pick("每日一题 ", "Daily puzzle, ") + nameDate(date)
+    : pick(...LEVELS[difficulty]);
+
+  const news: string[] = [];
+  if (isRecord) news.push(pick("新纪录！", "A new best!"));
+  else if (hinted) news.push(pick("用过提示，不算最佳用时", "Times with hints do not count as a best"));
+  else if (best !== undefined) news.push(pick("最佳 ", "Best ") + formatTime(best));
+  if (days > 1) news.push(pick(`连续 ${days} 天`, `${days} days in a row`));
+  element("win-news").textContent = news.join(pick("，", ". "));
+  element("win-again").textContent = date
+    ? pick("去玩经典数独", "Play classic Sudoku")
+    : pick("再来一局", "Play another");
+  winDialog.showModal();
+}
+
+function onWinChoice(choice: string) {
+  if (choice === "again" && session.slot === "daily") location.hash = "#play";
+  else if (choice === "again") openNew(difficulty);
+  else if (choice === "share") void sharePuzzle();
+}
+
+async function sharePuzzle() {
+  status.textContent = await share(linkTo(session.game));
 }
 
 function fillNotes() {
@@ -149,7 +224,7 @@ function travel(step: "undo" | "redo") {
   const changed = session.game[step]();
   if (changed === undefined) return;
   selected = changed;
-  gameChanged(countWin());
+  gameChanged(countWin()?.news);
 }
 
 function toggleNotesMode() {
@@ -180,9 +255,8 @@ function openFree() {
   if (session) storeTime(session);
   const saved = restore("free");
   if (typeof saved === "object") open(saved);
-  else if (saved === "none") {
-    openNew(Difficulty.Easy, pick("第一次玩？先看看“玩法”", "New to Sudoku? See the guide"));
-  } else {
+  else if (saved === "none") openNew(Difficulty.Easy);
+  else {
     openNew(
       Difficulty.Easy,
       pick("上次的进度读不出来，已开始新的一局", "Your last game could not be read. This is a new one."),
@@ -196,11 +270,9 @@ function openDaily() {
   open(typeof saved === "object" && saved.date === today() ? saved : dailyPuzzle(today()));
 }
 
-/** Carries on where the player left off. */
-function resume() {
-  const saved = lastSlot() === "daily" ? restore("daily") : "none";
-  if (typeof saved === "object") open(saved);
-  else openFree();
+/** Whether there is progress that a new game would throw away. */
+function isUnfinished({ game }: Session): boolean {
+  return (game.canUndo() || game.canRedo()) && !game.isSolved();
 }
 
 /** Opens the puzzle in the address bar, asking first if it would replace an
@@ -208,39 +280,77 @@ function resume() {
 function openLink() {
   const linked = takeLinkedPuzzle();
   if (linked === "none") return;
+  if (session?.slot !== "free") openFree();
   if (linked === "invalid") {
     status.textContent = pick(
       "分享链接里的题目不完整或有误，打不开",
       "The puzzle in this link is incomplete or invalid",
     );
-    return;
+  } else if (session.game.puzzle() === linked.puzzle()) {
+    linked.free();
+  } else {
+    askToReplace(pick("打开分享的题目？", "Open the shared puzzle?"), pick("打开", "Open"), () =>
+      open({ slot: "free", game: linked, seconds: 0 }),
+    );
   }
-  if (session) storeTime(session);
-  const saved = restore("free");
-  if (typeof saved === "object") {
-    const { game } = saved;
-    if (game.puzzle() === linked.puzzle()) {
-      linked.free();
-      open(saved);
-      return;
-    }
-    const unfinished = (game.canUndo() || game.canRedo()) && !game.isSolved();
-    game.free();
-    if (unfinished) {
-      linkedGame?.free();
-      linkedGame = linked;
-      status.textContent = "";
-      if (!linkDialog.open) linkDialog.showModal();
-      return;
-    }
-  }
-  open({ slot: "free", game: linked, seconds: 0 });
 }
 
-function onLinkChoice(choice: string) {
-  if (choice !== "open" || !linkedGame) return;
-  open({ slot: "free", game: linkedGame, seconds: 0 });
-  linkedGame = null;
+function startLevel(level: Difficulty) {
+  askToReplace(
+    pick(`开始新的${LEVELS[level][0]}题？`, `Start a new ${LEVELS[level][1].toLowerCase()} game?`),
+    pick("开始", "Start"),
+    () => openNew(level),
+  );
+}
+
+/** Goes ahead at once if there is nothing to lose. */
+function askToReplace(title: string, yes: string, action: () => void) {
+  if (!isUnfinished(session)) {
+    action();
+    return;
+  }
+  replaceGame = action;
+  element("replace-title").textContent = title;
+  element("replace-yes").textContent = yes;
+  if (!replaceDialog.open) replaceDialog.showModal();
+}
+
+function onReplaceChoice(choice: string) {
+  if (choice === "yes") replaceGame?.();
+  replaceGame = null;
+}
+
+/** Shows the page that the address bar names. */
+function route() {
+  openLink();
+  const [name, lesson] = location.hash.slice(1).split("/");
+  page = name === "learn" || name === "daily" ? name : "play";
+  if (page === "play" && session?.slot !== "free") openFree();
+  if (page === "daily" && session?.slot !== "daily") openDaily();
+  if (page === "learn") showLesson(lesson);
+  element("play-page").hidden = page === "learn";
+  element("learn-page").hidden = page !== "learn";
+  for (const link of document.querySelectorAll<HTMLElement>("#site-nav a")) {
+    if (link.dataset.page === page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  applyLanguage();
+  scrollTo(0, 0);
+}
+
+/** Without a page in the address bar, carries on with an unfinished daily
+    puzzle, even if it was started before midnight. */
+function resumeDaily() {
+  if (!["", "#daily"].includes(location.hash)) return;
+  if (location.hash === "" && lastSlot() !== "daily") return;
+  const saved = restore("daily");
+  if (typeof saved !== "object") return;
+  if (!isUnfinished(saved)) {
+    saved.game.free();
+    return;
+  }
+  open(saved);
+  history.replaceState(null, "", "#daily");
 }
 
 /** Calls back with the value of the button pressed in a dialog. Dismissing it,
@@ -252,45 +362,35 @@ function onChoice(dialog: HTMLDialogElement, callback: (choice: string) => void)
   });
 }
 
-function showNewDialog() {
-  const isDaily = session.slot === "daily";
-  element("daily").textContent = pick("每日一题 ", "Daily puzzle, ") + nameDate(today());
-  element("daily").hidden = isDaily && session.date === today();
-  element("back").hidden = !isDaily;
-  element("replace-note").textContent = pick(
-    `或者选个难度，${isDaily ? "之前" : "现在"}那局会被替换：`,
-    `Or choose a level. This replaces your ${isDaily ? "earlier" : "current"} game:`,
-  );
-  newDialog.showModal();
-}
-
-function onNewChoice(choice: string) {
-  const level = LEVEL_ORDER.find((level) => String(level) === choice);
-  if (level !== undefined) openNew(level);
-  else if (choice === "daily") openDaily();
-  else if (choice === "back") openFree();
-}
-
-function showGuide() {
-  if (!guide.querySelector(".diagram")) {
-    fillGuide(element("guide-rules"), element("guide-lessons"));
-  }
-  guide.showModal();
-}
-
 /** Sets the text that is not in the page in both languages. */
 function applyLanguage() {
-  document.title = pick("数独", "Sudoku");
+  const name = pick("数独", "Sudoku");
+  document.title = page === "learn" ? pick("学数独", "Learn Sudoku") : name;
   board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
   keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
-  // It is filled in again when it is opened.
-  for (const drawn of guide.querySelectorAll("figure, .lesson.drawn")) drawn.remove();
+  levels.setAttribute("aria-label", pick("难度", "Difficulty"));
+  const labels: [id: string, label: string][] = [
+    ["stats", pick("战绩", "Statistics")],
+    ["language", pick("Switch to English", "切换到中文")],
+    ["theme", isDark() ? pick("切换到浅色", "Use light colors") : pick("切换到深色", "Use dark colors")],
+    ["github", pick("GitHub 仓库", "Source code on GitHub")],
+  ];
+  for (const [id, label] of labels) {
+    element(id).setAttribute("aria-label", label);
+    element(id).title = label;
+  }
+}
+
+function onSwitchTheme() {
+  switchTheme();
+  applyLanguage();
 }
 
 function onSwitchLanguage() {
   switchLanguage();
   applyLanguage();
-  gameChanged();
+  if (page === "learn") showLesson(location.hash.split("/")[1]);
+  if (session) gameChanged();
 }
 
 function showHint() {
@@ -302,10 +402,10 @@ function showHint() {
   mistakes = new Set(game.mistakes());
   if (mistakes.size > 0) {
     status.textContent = pick(
-      `有 ${mistakes.size} 个数字填错了，先改正红圈里的`,
+      `有 ${mistakes.size} 个数字填错了，先改正标红的`,
       mistakes.size === 1
-        ? "The circled digit is wrong. Fix it first."
-        : `The ${mistakes.size} circled digits are wrong. Fix them first.`,
+        ? "The red digit is wrong. Fix it first."
+        : `The ${mistakes.size} red digits are wrong. Fix them first.`,
     );
   } else {
     const steps = game.hint();
@@ -349,7 +449,7 @@ function tick() {
   // Ticks are far apart after the computer was asleep.
   const passed = Math.min(now - lastTick, 2000) / 1000;
   lastTick = now;
-  const paused = document.hidden || document.querySelector("dialog[open]");
+  const paused = document.hidden || page === "learn" || document.querySelector("dialog[open]");
   if (paused || session.seconds === undefined || session.game.isSolved()) return;
   session.seconds += passed;
   renderClock();
@@ -413,36 +513,45 @@ function gameChanged(news = "") {
 function render() {
   const { game, date } = session;
   const digits = game.digits();
+  shown = digits;
   const notes = game.notes();
   const conflicts = new Set(game.conflicts());
   const step = hint?.steps[hint.index];
   const solved = game.isSolved();
   const current = digits[selected];
+  const near = Array.from({ length: 27 }, (_, unit) => unit).filter((unit) =>
+    unitContains(unit, selected),
+  );
 
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
     const marks = digitsIn(notes[index] ?? 0);
     const given = game.isGiven(index);
     const isSelected = index === selected;
-    const circled = conflicts.has(index) || mistakes.has(index);
+    const wrong = conflicts.has(index) || mistakes.has(index);
 
     cell.classList.toggle("given", given);
-    cell.classList.toggle("same", digit !== 0 && digit === current);
-    cell.classList.toggle("conflict", circled);
+    cell.classList.toggle("same", !step && !solved && digit !== 0 && digit === current);
+    cell.classList.toggle("peer", !step && !solved && near.some((unit) => unitContains(unit, index)));
+    cell.classList.toggle("conflict", wrong);
     cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("pattern", !!step && step.cells.includes(index));
     cell.setAttribute("aria-selected", String(isSelected));
     cell.tabIndex = isSelected ? 0 : -1;
-    cell.setAttribute("aria-label", describe(index, digit, marks, given, circled));
+    cell.setAttribute("aria-label", describe(index, digit, marks, given, wrong));
 
-    if (digit !== 0) cell.textContent = String(digit);
+    if (digit !== 0) setDigit(cell, digit);
     else if (step) cell.replaceChildren(...hintNotes(step, index));
     else cell.replaceChildren(...marks.map((mark) => noteElement(mark)));
   });
 
   digitKeys.forEach((key, i) => {
     const used = digits.filter((digit) => digit === i + 1).length;
-    key.classList.toggle("done", used >= 9);
+    const left = Math.max(0, 9 - used);
+    key.classList.toggle("done", left === 0);
+    key.setAttribute("aria-label", pick(`${i + 1}，还剩 ${left} 个`, `${i + 1}, ${left} left`));
+    const count = key.querySelector("small");
+    if (count) count.textContent = String(left);
   });
 
   renderClock();
@@ -453,9 +562,31 @@ function render() {
   notesButton.setAttribute("aria-pressed", String(notesMode));
   undoButton.disabled = !game.canUndo();
   redoButton.disabled = !game.canRedo();
-  element("level-label").textContent = date ? pick("每日", "Daily") : pick("难度", "Level");
-  element("level").textContent = date ? nameDate(date) : pick(...LEVELS[difficulty]);
+  renderHead(date);
+  const left = digits.filter((digit) => digit === 0).length;
+  element("left").textContent = pick(`还剩 ${left} 格`, left === 1 ? "1 cell left" : `${left} cells left`);
   document.body.classList.toggle("solved", solved);
+}
+
+/** What is being played: a level to choose, or the puzzle of a day. */
+function renderHead(date: string | undefined) {
+  levels.hidden = !!date;
+  for (const button of levels.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(!date && Number(button.value) === difficulty));
+  }
+  element("new").hidden = !!date;
+  element("today").hidden = !date || date === today();
+  const title = element("play-title");
+  title.classList.toggle("hidden-text", !date);
+  if (!date) {
+    title.textContent = pick("数独", "Sudoku");
+    return;
+  }
+  const days = currentStreak(readStats(), today());
+  title.textContent =
+    pick("每日一题，", "Daily puzzle, ") +
+    nameDate(date) +
+    (days > 1 ? pick(`，已连续 ${days} 天`, `, ${days} in a row`) : "");
 }
 
 function renderHintPanel() {
@@ -466,7 +597,8 @@ function renderHintPanel() {
 
   const { steps, index } = hint;
   const isLast = index === steps.length - 1;
-  element("hint-name").textContent = nameTechnique(step);
+  element("hint-name").textContent = nameTechnique(step.technique);
+  element<HTMLAnchorElement>("hint-learn").href = `#learn/${lessonFor(step.technique)}`;
   element("hint-count").textContent =
     steps.length > 1 ? pick(`第 ${index + 1}/${steps.length} 步`, `Step ${index + 1} of ${steps.length}`) : "";
   element("hint-text").textContent = explain(step, index === 0);
@@ -489,26 +621,17 @@ function describe(
   return parts.join(pick("，", ", "));
 }
 
-const ARROWS: Record<string, [row: number, col: number]> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};
-
 function onKeyDown(event: KeyboardEvent) {
-  if (document.querySelector("dialog[open]") || event.altKey) return;
+  if (page === "learn" || document.querySelector("dialog[open]") || event.altKey) return;
   const key = event.key.toLowerCase();
+  const arrowTarget = followArrow(event.key, selected);
 
   if (event.ctrlKey || event.metaKey) {
     if (key === "z") travel(event.shiftKey ? "redo" : "undo");
     else if (key === "y") travel("redo");
     else return;
-  } else if (ARROWS[event.key]) {
-    const [rowStep, colStep] = ARROWS[event.key]!;
-    const row = Math.min(8, Math.max(0, Math.floor(selected / 9) + rowStep));
-    const col = Math.min(8, Math.max(0, (selected % 9) + colStep));
-    select(row * 9 + col);
+  } else if (arrowTarget !== undefined) {
+    select(arrowTarget);
   } else if (/^[1-9]$/.test(key)) {
     enter(Number(key));
   } else if (key === "backspace" || key === "delete" || key === "0") {
@@ -528,10 +651,11 @@ function onKeyDown(event: KeyboardEvent) {
 }
 
 async function main() {
+  startTheme(applyLanguage);
   applyLanguage();
   await init();
-  resume();
-  openLink();
+  resumeDaily();
+  route();
 
   document.addEventListener("keydown", onKeyDown);
   notesButton.addEventListener("click", toggleNotesMode);
@@ -541,23 +665,28 @@ async function main() {
   element("hint-close").addEventListener("click", closeHint);
   undoButton.addEventListener("click", () => travel("undo"));
   redoButton.addEventListener("click", () => travel("redo"));
-  element("share").addEventListener("click", async () => {
-    status.textContent = await share(linkTo(session.game));
-  });
+  element("share").addEventListener("click", sharePuzzle);
   element("stats").addEventListener("click", showStats);
   element("language").addEventListener("click", onSwitchLanguage);
-  element("help").addEventListener("click", showGuide);
-  element("new").addEventListener("click", showNewDialog);
-  onChoice(newDialog, onNewChoice);
-  onChoice(linkDialog, onLinkChoice);
-  window.addEventListener("hashchange", openLink);
+  element("theme").addEventListener("click", onSwitchTheme);
+  element("erase").addEventListener("click", erase);
+  element("new").addEventListener("click", () => startLevel(difficulty));
+  element("today").addEventListener("click", openDaily);
+  for (const button of levels.querySelectorAll("button")) {
+    button.addEventListener("click", () => startLevel(Number(button.value)));
+  }
+  onChoice(winDialog, onWinChoice);
+  onChoice(replaceDialog, onReplaceChoice);
+  window.addEventListener("hashchange", route);
   setInterval(tick, 500);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) storeTime(session);
+    if (!document.hidden) lastTick = performance.now();
     // The time away does not count.
-    else lastTick = performance.now();
+    else if (session) storeTime(session);
   });
-  window.addEventListener("pagehide", () => storeTime(session));
+  window.addEventListener("pagehide", () => {
+    if (session) storeTime(session);
+  });
 
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     // Without it, the game still works while there is a network.

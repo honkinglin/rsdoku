@@ -18,7 +18,6 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible": "^5.3.1",
-    "@fontsource/patrick-hand": "^5.3.1"
+    "@fontsource/atkinson-hyperlegible": "^5.3.1"
   }
 }

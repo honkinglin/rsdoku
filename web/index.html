@@ -3,8 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#d5e6da" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1a15" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f6fb" />
     <meta name="description" content="Sudoku with hints that explain their reasoning. 数独，提示会讲清楚每一步的理由。" />
     <title>Sudoku 数独</title>
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -12,153 +11,119 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <script>
       // Before the page is drawn, so that it does not flash in the wrong
-      // language. See src/language.ts.
+      // language or colors. See src/language.ts and src/theme.ts.
       (() => {
-        let chosen = null;
-        try {
-          chosen = localStorage.getItem("rsdoku.language");
-        } catch {}
+        const read = (key) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        };
+        const root = document.documentElement;
         const known = navigator.languages.find((language) => /^(zh|en)\b/i.test(language));
-        const language = chosen ?? known ?? "en";
-        document.documentElement.lang = /^zh/i.test(language) ? "zh-CN" : "en";
+        const language = read("rsdoku.language") ?? known ?? "en";
+        root.lang = /^zh/i.test(language) ? "zh-CN" : "en";
+        const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        root.dataset.theme = read("rsdoku.theme") ?? system;
       })();
     </script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <main>
-      <header>
-        <h1><span lang="zh">数独</span><span lang="en">Sudoku</span></h1>
-        <p class="level"><span id="level-label"></span> <span id="level"></span></p>
-        <button id="help" type="button"><span lang="zh">玩法</span><span lang="en">Guide</span></button>
-        <button id="new" type="button"><span lang="zh">新游戏</span><span lang="en">New game</span></button>
-      </header>
+    <header class="site">
+      <div class="bar">
+        <a class="brand" href="#play">
+          <svg viewBox="0 0 26 26" aria-hidden="true"><path class="b1" d="M0 0h8v8H0zM18 0h8v8h-8zM0 9h8v8H0zM9 18h8v8H9zM18 18h8v8h-8zM9 0h8v8H9zM18 9h8v8h-8z"/><path class="b2" d="M9 9h8v8H9z"/><path class="b3" d="M0 18h8v8H0z"/></svg>
+          rsdoku
+        </a>
+        <nav id="site-nav">
+          <a href="#play" data-page="play"><span lang="zh">数独</span><span lang="en">Play</span></a>
+          <a href="#daily" data-page="daily"><span lang="zh">每日一题</span><span lang="en">Daily</span></a>
+          <a href="#learn" data-page="learn"><span lang="zh">教程</span><span lang="en">Learn</span></a>
+        </nav>
+        <div class="site-tools">
+          <button id="stats" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V4M19 20V9"/></svg></button>
+          <button id="language" type="button"><span lang="zh">EN</span><span lang="en">中文</span></button>
+          <button id="theme" type="button"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button>
+          <a id="github" href="https://github.com/honkinglin/rsdoku" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentcolor" d="M12 .5C5.650.5.5 5.650.5 12c0 5.080 3.290 9.390 7.860 10.910.580.110.790-.250.790-.560v-2c-3.200.700-3.870-1.360-3.870-1.360-.520-1.330-1.280-1.680-1.280-1.680-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.690 1.250 3.350.960.100-.750.400-1.250.730-1.540-2.550-.290-5.240-1.280-5.240-5.680 0-1.260.450-2.280 1.180-3.090-.120-.290-.510-1.460.110-3.050 0 0 .960-.310 3.160 1.180a10.980 10.980 0 0 1 5.750 0c2.200-1.490 3.160-1.180 3.160-1.180.620 1.590.230 2.760.110 3.050.740.810 1.180 1.830 1.180 3.090 0 4.420-2.690 5.390-5.250 5.670.410.360.780 1.060.780 2.140v3.170c0 .310.210.680.800.560A11.510 11.510 0 0 0 23.500 12C23.500 5.650 18.350.5 12 .5z"/></svg></a>
+        </div>
+      </div>
+    </header>
 
-      <div class="sheet">
+    <main>
+      <div id="play-page">
+        <div class="play-head">
+          <h1 id="play-title"></h1>
+          <div id="levels" role="group">
+            <button type="button" value="0"><span lang="zh">简单</span><span lang="en">Easy</span></button>
+            <button type="button" value="1"><span lang="zh">普通</span><span lang="en">Normal</span></button>
+            <button type="button" value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
+            <button type="button" value="3"><span lang="zh">专家</span><span lang="en">Expert</span></button>
+          </div>
+          <button id="today" type="button" hidden><span lang="zh">做今天的题</span><span lang="en">Play today’s puzzle</span></button>
+        </div>
+
         <div id="board" role="grid"></div>
-        <svg id="tick" viewBox="0 0 100 100" aria-hidden="true">
-          <path pathLength="1" d="M16 54 C24 60 32 70 39 82 C50 54 66 32 90 14" />
-        </svg>
+
+        <div class="controls">
+          <div class="info">
+            <p id="clock" role="timer"></p>
+            <p id="left"></p>
+          </div>
+          <div class="tools">
+            <button id="undo" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg><span lang="zh">撤销</span><span lang="en">Undo</span></button>
+            <button id="redo" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5"/></svg><span lang="zh">重做</span><span lang="en">Redo</span></button>
+            <button id="erase" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20H20M5.2 15.8a2 2 0 0 1 0-2.8L13 5.2a2 2 0 0 1 2.8 0l3.5 3.5a2 2 0 0 1 0 2.8L11 20H9.200z M9 9.200l6 6.300"/></svg><span lang="zh">擦除</span><span lang="en">Erase</span></button>
+            <button id="notes" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19z M14.5 6l3.5 3.5"/></svg><span lang="zh">笔记</span><span lang="en">Notes</span></button>
+            <button id="hint" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15c-1.5-1.2-2.5-3-2.5-5a6 6 0 0 1 12 0c0 2-1 3.8-2.5 5z"/></svg><span lang="zh">提示</span><span lang="en">Hint</span></button>
+          </div>
+          <div id="keypad" role="group"></div>
+          <section id="hint-panel" aria-labelledby="hint-name" hidden>
+            <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
+            <p id="hint-text" aria-live="polite"></p>
+            <div class="hint-actions">
+              <button id="hint-close" type="button"><span lang="zh">收起</span><span lang="en">Close</span></button>
+              <button id="hint-next" type="button" class="primary"></button>
+            </div>
+            <a id="hint-learn"><span lang="zh">学学这个技巧</span><span lang="en">Learn this technique</span></a>
+          </section>
+          <p id="status" role="status"></p>
+          <div class="more">
+            <button id="new" type="button" class="primary"><span lang="zh">新游戏</span><span lang="en">New game</span></button>
+            <button id="fill-notes" type="button"><span lang="zh">填入候选</span><span lang="en">Fill notes</span></button>
+            <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
+          </div>
+          <a class="invite" href="#learn">
+            <b><span lang="zh">第一次玩数独？</span><span lang="en">New to Sudoku?</span></b>
+            <span lang="zh">从规则开始，一步步学会，每课都有练习。</span><span lang="en">Start with the rules and learn step by step, with practice in every lesson.</span>
+          </a>
+          <p class="keys"><span lang="zh">键盘：方向键移动，1–9 填数，退格擦除，N 笔记，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, 1–9 fill in, Backspace erases, N notes, F fills notes, H hint, Ctrl/⌘+Z undoes</span></p>
+        </div>
       </div>
 
-      <div class="controls">
-        <div class="messages">
-          <p id="status" role="status"></p>
-          <p id="clock" role="timer"></p>
-        </div>
-        <div id="keypad" role="group"></div>
-        <div class="tools">
-          <button id="notes" type="button" aria-pressed="false"><span lang="zh">笔记</span><span lang="en">Notes</span></button>
-          <button id="undo" type="button"><span lang="zh">撤销</span><span lang="en">Undo</span></button>
-          <button id="redo" type="button"><span lang="zh">重做</span><span lang="en">Redo</span></button>
-          <button id="hint" type="button"><span lang="zh">提示</span><span lang="en">Hint</span></button>
-          <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
-        </div>
-        <section id="hint-panel" aria-labelledby="hint-name" hidden>
-          <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
-          <p id="hint-text" aria-live="polite"></p>
-          <div class="hint-actions">
-            <button id="hint-close" type="button"><span lang="zh">收起</span><span lang="en">Close</span></button>
-            <button id="hint-next" type="button"></button>
-          </div>
-        </section>
-        <div class="more">
-          <button id="fill-notes" type="button"><span lang="zh">填入所有候选</span><span lang="en">Note all candidates</span></button>
-          <button id="stats" type="button" class="quiet"><span lang="zh">战绩</span><span lang="en">Statistics</span></button>
-          <button id="language" type="button" class="quiet"><span lang="zh">English</span><span lang="en">中文</span></button>
-        </div>
-        <p class="keys"><span lang="zh">方向键移动，1–9 填数，退格擦除，N 切换笔记，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Arrow keys move, 1–9 fill in, Backspace erases, N switches notes, F notes all candidates, H gives a hint, Ctrl/⌘+Z undoes</span></p>
+      <div id="learn-page" hidden>
+        <nav id="contents">
+          <h1><span lang="zh">学数独</span><span lang="en">Learn Sudoku</span></h1>
+          <p id="progress"></p>
+          <div id="lesson-list"></div>
+        </nav>
+        <article id="lesson"></article>
       </div>
     </main>
 
-    <template id="erase-label"><span lang="zh">擦除</span><span lang="en">Erase</span></template>
-
-    <dialog id="new-dialog" aria-labelledby="new-title">
+    <dialog id="win-dialog" aria-labelledby="win-title">
       <form method="dialog">
-        <h2 id="new-title"><span lang="zh">开始新游戏</span><span lang="en">New game</span></h2>
-        <button id="daily" value="daily"></button>
-        <button id="back" value="back"><span lang="zh">回到之前那局</span><span lang="en">Back to my earlier game</span></button>
-        <p id="replace-note"></p>
-        <div class="choices">
-          <button value="0"><span lang="zh">简单</span><span lang="en">Easy</span></button>
-          <button value="1"><span lang="zh">普通</span><span lang="en">Normal</span></button>
-          <button value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
-          <button value="3"><span lang="zh">专家</span><span lang="en">Expert</span></button>
+        <h2 id="win-title"><span lang="zh">完成了！</span><span lang="en">Solved!</span></h2>
+        <p id="win-time"></p>
+        <p id="win-level"></p>
+        <p id="win-news"></p>
+        <button id="win-again" value="again" class="primary"></button>
+        <div class="row-of-two">
+          <button value="share"><span lang="zh">分享这题</span><span lang="en">Share puzzle</span></button>
+          <button value=""><span lang="zh">看看棋盘</span><span lang="en">See the board</span></button>
         </div>
-        <button value="" class="quiet"><span lang="zh">继续这局</span><span lang="en">Keep playing</span></button>
       </form>
-    </dialog>
-
-    <dialog id="guide" aria-labelledby="guide-title">
-      <form method="dialog">
-        <h2 id="guide-title"><span lang="zh">数独怎么玩</span><span lang="en">How to play Sudoku</span></h2>
-        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
-      </form>
-
-      <section id="guide-rules" class="lesson">
-        <div>
-          <h3><span lang="zh">规则</span><span lang="en">Rules</span></h3>
-          <div lang="zh">
-            <p>
-              棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。把空格填满，让每一行、每一列、每一宫里，1
-              到 9 都正好各出现一次。
-            </p>
-            <p>粗体的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
-          </div>
-          <div lang="en">
-            <p>
-              The board has 9 rows and 9 columns, and thick lines divide it into 9 boxes of 3×3. Fill
-              in the empty cells so that every row, every column and every box has each digit from 1
-              to 9 exactly once.
-            </p>
-            <p>
-              The bold printed digits are the puzzle and cannot be changed. The blue handwritten ones
-              are yours, to erase or undo at any time.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section lang="zh">
-        <h3>从哪里开始</h3>
-        <ol>
-          <li>先看数字最多的行、列或宫，空格少，最容易看出缺什么。</li>
-          <li>点一个已有的数字，相同的数字会变黄，方便看它还能填在哪里。</li>
-          <li>有把握才填。拿不准就打开“笔记”，记下可能的数字，也可以一键填入所有候选。填好一个数字后，相关格子里的相同笔记会自动清掉。</li>
-          <li>填好一个数字后，再看看它的同行、同列和同宫，常常又能推出下一个。</li>
-          <li>卡住了就点“提示”，它会讲出下一步的理由。有数字填错时，会先圈出来。</li>
-        </ol>
-        <p>这里的每道题都只有一个解，靠推理就能做完，不需要猜。</p>
-      </section>
-      <section lang="en">
-        <h3>Where to start</h3>
-        <ol>
-          <li>Look at the fullest rows, columns and boxes. With few gaps, it is easy to see what is missing.</li>
-          <li>Tap a digit on the board to turn all its copies yellow, and see where else it can go.</li>
-          <li>Fill in a digit only when you are sure. If not, turn on Notes to write down what is possible, or note all candidates at once. When you fill in a digit, the notes it rules out are removed.</li>
-          <li>After each digit, look again at its row, column and box. One often leads to the next.</li>
-          <li>If you are stuck, use Hint. It explains the next step, or circles any wrong digits first.</li>
-        </ol>
-        <p>Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.</p>
-      </section>
-
-      <section id="guide-lessons">
-        <div lang="zh">
-          <h3>解题技巧</h3>
-          <p>
-            从易到难排列，先学会前两种就能做完简单题和普通题。图里的蓝格是关键的格子，小数字是候选，红笔划掉的是可以排除的。排除之后，往往就能用前两种技巧填出数字。
-          </p>
-        </div>
-        <div lang="en">
-          <h3>Techniques</h3>
-          <p>
-            These go from easy to hard. The first two are enough for easy and normal puzzles. In the
-            pictures, the blue cells are the ones that matter, small digits are candidates, and those
-            struck out in red can be ruled out. After that, one of the first two techniques often
-            gives you a digit.
-          </p>
-        </div>
-      </section>
     </dialog>
 
     <dialog id="stats-dialog" aria-labelledby="stats-title">
@@ -183,12 +148,14 @@
       </form>
     </dialog>
 
-    <dialog id="link-dialog" aria-labelledby="link-title">
+    <dialog id="replace-dialog" aria-labelledby="replace-title">
       <form method="dialog">
-        <h2 id="link-title"><span lang="zh">打开分享的题目？</span><span lang="en">Open the shared puzzle?</span></h2>
-        <p><span lang="zh">你有一局还没做完，打开后会被替换，无法找回。</span><span lang="en">This replaces your unfinished game, which cannot be recovered.</span></p>
-        <button value="open"><span lang="zh">打开分享的题目</span><span lang="en">Open the shared puzzle</span></button>
-        <button value="" class="quiet"><span lang="zh">保留我的那局</span><span lang="en">Keep my game</span></button>
+        <h2 id="replace-title"></h2>
+        <p><span lang="zh">这局还没做完，会被替换，无法找回。</span><span lang="en">This replaces your unfinished game, which cannot be recovered.</span></p>
+        <div class="row-of-two">
+          <button value=""><span lang="zh">继续这局</span><span lang="en">Keep playing</span></button>
+          <button id="replace-yes" value="yes" class="primary"></button>
+        </div>
       </form>
     </dialog>
   </body>

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Dark colors in the browser when the system uses them.
+- A new layout for the website, with pages for playing, the daily puzzle and
+  learning. Levels are above the board, keys show how many of each digit are
+  left, and there is a result at the end.
+- Lessons to work through instead of a single guide. All but one have practice,
+  with as many questions as you like, and hints link to the lesson on their
+  technique.
+- Dark colors in the browser. They follow the system unless you choose.
 
 ## 0.3.0
 

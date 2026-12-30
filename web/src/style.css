@@ -1,47 +1,57 @@
-/* A maths exercise book: green ruling, printed clues, blue handwriting and the
-   teacher's red pen. Red is only ever used for marking. */
+/* Printed puzzle, blue pen, yellow marker. Everything is flat: only the board
+   has strong lines, so it is what stands out on every page. */
 :root {
-  --desk: #d5e6da;
-  --paper: #ffffff;
-  --rule: #24704f;
-  --rule-light: #a9cfb9;
-  --print: #15241c;
-  --ink: #1c46c9;
-  --pen: #c8202f;
-  --same: #fff0a8;
-  --selected: #c4d8ff;
-  --unit: #dff0e5;
-  --hover: #eaf4ed;
-  --quiet: #40594b;
-  --disabled: #587063;
-  --on-rule: #ffffff;
-  --backdrop: rgb(21 36 28 / 0.45);
+  --page: #f4f6fb;
+  --surface: #ffffff;
+  --text: #1a2138;
+  --quiet: #566079;
+  --line: #d8deea;
+  --thin: #bcc5d8;
+  --bold: #1a2138;
+  --hover: #e8ecf6;
 
-  --printed: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --written: "Patrick Hand", "Comic Sans MS", cursive;
+  --accent: #2747d4;
+  --on-accent: #ffffff;
+  --accent-soft: #e3e9ff;
+  --peer: #edf1fa;
+  --selected: #bfcfff;
+  --marker: #ffe37a;
+  --sweep: #ffd84d;
+  --wrong: #c01f36;
+  --wrong-soft: #ffdfe2;
+  --right: #11694a;
+  --right-soft: #c9efdc;
+  --backdrop: rgb(20 27 48 / 0.45);
+
+  --font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --digits: "Atkinson Hyperlegible", system-ui, sans-serif;
   --gap: 12px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-/* The same book under a dim lamp. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --desk: #0f1a15;
-    --paper: #18251e;
-    --rule: #62a684;
-    --rule-light: #3a5847;
-    --print: #eaf2ec;
-    --ink: #a3bcff;
-    --pen: #ff7d7d;
-    --same: #4f4816;
-    --selected: #2b4275;
-    --unit: #243d30;
-    --hover: #22342a;
-    --quiet: #a9c2b3;
-    --disabled: #8aa294;
-    --on-rule: #0f1a15;
-    --backdrop: rgb(0 0 0 / 0.6);
-  }
+:root[data-theme="dark"] {
+  --page: #11141d;
+  --surface: #1a1e2a;
+  --text: #e9ecf5;
+  --quiet: #a3acc2;
+  --line: #2e3547;
+  --thin: #3e475d;
+  --bold: #8e99b6;
+  --hover: #262c3c;
+
+  --accent: #9db2ff;
+  --on-accent: #111a3d;
+  --accent-soft: #28325a;
+  --peer: #232938;
+  --selected: #3b4d8f;
+  --marker: #665713;
+  --sweep: #8a7414;
+  --wrong: #ff939d;
+  --wrong-soft: #51222b;
+  --right: #7fdcb6;
+  --right-soft: #1a4938;
+  --backdrop: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
 }
 
 * {
@@ -49,13 +59,19 @@
   margin: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   min-height: 100dvh;
-  padding: max(var(--gap), env(safe-area-inset-top)) var(--gap)
-    max(var(--gap), env(safe-area-inset-bottom));
-  background: var(--desk);
-  color: var(--print);
-  font: 16px/1.5 "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.6 var(--font);
+}
+
+:root:lang(en) body {
+  font-family: "Atkinson Hyperlegible", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 /* Fixed text is in the page in both languages. */
@@ -64,100 +80,27 @@ body {
   display: none;
 }
 
-:root:lang(en) body {
-  font-family: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-}
-
-main {
-  /* Leaves room for the header and controls below the board. */
-  --board: min(100vw - 2 * var(--gap), 100dvh - 292px, 560px);
-  display: grid;
-  gap: var(--gap);
-  width: max(var(--board), 280px);
-  margin-inline: auto;
-}
-
-header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
-h1 {
-  font-size: 26px;
-  line-height: 1.3;
-}
-
-/* Like the name and class blanks on an exercise book. */
-.level #level {
-  display: inline-block;
-  min-width: 4em;
-  border-bottom: 1.5px solid var(--rule);
-  color: var(--ink);
-  text-align: center;
-}
-
-#help {
-  margin-left: auto;
-}
-
-#new {
-  margin-left: -4px;
-}
-
-@media (max-width: 400px) {
-  header {
-    gap: 8px;
-  }
-
-  header button {
-    padding: 0 10px;
-  }
-
-  #new {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 350px) {
-  #level-label {
-    display: none;
-  }
-}
-
-/* English takes more room. */
-@media (max-width: 400px) {
-  :root:lang(en) #level-label {
-    display: none;
-  }
-}
-
-@media (max-width: 350px) {
-  :root:lang(en) header {
-    gap: 6px;
-  }
-
-  :root:lang(en) h1 {
-    font-size: 20px;
-  }
-
-  :root:lang(en) .level #level {
-    min-width: 3.2em;
-  }
-
-  :root:lang(en) header button {
-    padding: 0 6px;
-  }
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }
 
 button {
   min-height: 44px;
   padding: 0 16px;
-  border: 1.5px solid var(--rule);
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--print);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
@@ -165,44 +108,189 @@ button {
   -webkit-user-select: none;
 }
 
-button:active {
-  background: var(--selected);
-}
-
 button:disabled {
-  border-color: var(--rule-light);
-  background: transparent;
-  color: var(--disabled);
+  opacity: 0.5;
   cursor: default;
 }
 
-button[aria-pressed="true"] {
-  background: var(--rule);
-  color: var(--on-rule);
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-.sheet {
-  position: relative;
+.icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The top of every page. On phones, the pages get a line of their own. */
+.site {
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: var(--gap);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 48px;
+  margin-right: auto;
+  color: var(--text);
+  font: 700 21px/1 var(--digits);
+  text-decoration: none;
+}
+
+.brand svg {
+  width: 26px;
+}
+
+.b1 {
+  fill: var(--text);
+}
+
+.b2 {
+  fill: var(--accent);
+}
+
+.b3 {
+  fill: #ffd84d;
+}
+
+#site-nav {
+  display: grid;
+  order: 1;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+}
+
+#site-nav a {
+  padding: 5px 4px 6px;
+  border-bottom: 3px solid transparent;
+  color: var(--quiet);
+  text-align: center;
+  text-decoration: none;
+}
+
+#site-nav a[aria-current] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.site-tools {
+  display: flex;
+  margin-right: -8px;
+}
+
+.site-tools > * {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+}
+
+#github svg {
+  width: 22px;
+}
+
+:root[data-theme="dark"] .moon,
+:root[data-theme="light"] .sun {
+  display: none;
+}
+
+main {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 8px var(--gap) max(24px, env(safe-area-inset-bottom));
+}
+
+/* The game. */
+#play-page {
+  /* Leaves room for the keys below the board. */
+  --board: min(100vw - 2 * var(--gap), 100dvh - 320px, 560px);
+  display: grid;
+  gap: 8px;
+  width: max(var(--board), 296px);
+  margin-inline: auto;
+}
+
+.play-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 36px;
+}
+
+#play-title {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+#levels {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+}
+
+#levels button,
+#today {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+}
+
+#levels button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
+}
+
+#levels button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .grid {
-  container-type: inline-size;
   display: grid;
-  grid-template-rows: repeat(9, 1fr);
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  container-type: inline-size;
   aspect-ratio: 1;
-  border: 3px solid var(--rule);
-  background: var(--paper);
-}
-
-#board {
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
+  overflow: hidden;
+  border: 2px solid var(--bold);
+  border-radius: 6px;
+  background: var(--surface);
 }
 
 .row {
@@ -212,100 +300,135 @@ button[aria-pressed="true"] {
 }
 
 .cell {
-  position: relative;
   display: grid;
   place-items: center;
+  min-width: 0;
   min-height: 0;
-  border: 0 solid var(--rule-light);
-  border-width: 0 1px 1px 0;
-  color: var(--ink);
-  font: 8.6cqw/1 var(--written);
+  border: 0 solid var(--thin);
+  border-width: 1px 0 0 1px;
+  color: var(--accent);
 }
 
-#board .cell {
+.row:first-child .cell {
+  border-top: 0;
+}
+
+.cell:first-child {
+  border-left: 0;
+}
+
+.row:nth-child(3n + 4) .cell {
+  border-top: 2px solid var(--bold);
+}
+
+.cell:nth-child(3n + 4) {
+  border-left: 2px solid var(--bold);
+}
+
+[role="grid"] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[role="grid"] .cell {
   cursor: pointer;
 }
 
-.cell:nth-child(3n) {
-  border-right: 2px solid var(--rule);
-}
-.row:nth-child(3n) .cell {
-  border-bottom: 2px solid var(--rule);
-}
-.cell:last-child {
-  border-right: 0;
-}
-.row:last-child .cell {
-  border-bottom: 0;
+.digit {
+  font: 400 7.4cqw/1 var(--digits);
 }
 
-.cell.given {
-  color: var(--print);
-  font: 700 6.8cqw/1 var(--printed);
+.given {
+  color: var(--text);
 }
 
-.cell.same {
-  background: var(--same);
+.peer,
+.unit {
+  background: var(--peer);
 }
 
-.cell[aria-selected="true"] {
+.same {
+  background: var(--marker);
+}
+
+.unit.same {
+  background: var(--marker);
+}
+
+#board .cell[aria-selected="true"] {
   background: var(--selected);
-  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-.hinting #board .cell {
-  background: var(--paper);
-  box-shadow: none;
+#board .cell[aria-selected="true"] .note {
+  color: var(--text);
 }
 
-.hinting #board .cell.unit,
-.diagram .cell.unit {
-  background: var(--unit);
+/* The pen needs to be lighter where the paper is. */
+:root[data-theme="dark"] #board :is(.same, [aria-selected="true"]):not(.given, .conflict, .pattern) {
+  color: #cdd8ff;
 }
 
-.hinting #board .cell.pattern,
-.diagram .cell.pattern {
-  background: var(--selected);
+.solved #board .cell[aria-selected="true"],
+.hinting #board .cell[aria-selected="true"]:not(.pattern, .unit) {
+  background: none;
+}
+
+.hinting #board .unit[aria-selected="true"] {
+  background: var(--peer);
 }
 
 .cell:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 3px var(--ink);
+  outline-offset: -3px;
 }
 
-/* Circled in red pen. */
-.cell.conflict::after {
-  content: "";
-  position: absolute;
-  inset: 9% 8% 7% 10%;
-  border: 2.5px solid var(--pen);
-  border-radius: 52% 48% 55% 45% / 48% 56% 44% 52%;
-  transform: rotate(-8deg);
-  pointer-events: none;
+.cell.conflict,
+#board .cell.conflict {
+  background: var(--wrong-soft);
+  color: var(--wrong);
 }
 
+.cell.conflict .digit {
+  text-decoration: underline;
+  text-decoration-thickness: 0.5cqw;
+  text-underline-offset: 0.7cqw;
+}
+
+.cell.pattern,
+#board .cell.pattern {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.cell.right {
+  background: var(--right-soft);
+  color: var(--right);
+}
 
 .cell:has(.note) {
   grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
-  place-items: center;
   padding: 4%;
 }
 
 .note {
-  font-size: 3.5cqw;
+  color: var(--quiet);
+  font: 400 3cqw/1 var(--digits);
 }
 
-.hinting .note,
-.diagram .note {
-  font-size: 4.2cqw;
-  /* Three rows have to fit in a cell. */
-  line-height: 0.75;
+.pattern .note {
+  color: inherit;
+  font-weight: 700;
+}
+
+.right .note {
+  color: inherit;
 }
 
 /* Only the stroke is red, so that the digit under it stays readable. */
 s.note {
   position: relative;
-  color: var(--print);
+  color: var(--text);
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -313,40 +436,16 @@ s.note::after {
   content: "";
   position: absolute;
   inset: 45% -45%;
-  border-top: 1.5px solid var(--pen);
+  border-top: 2px solid var(--wrong);
   transform: rotate(-35deg);
 }
 
-#tick {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  pointer-events: none;
-  visibility: hidden;
+.pattern s.note::after {
+  border-color: #ff8f9b;
 }
 
-#tick path {
-  fill: none;
-  stroke: var(--pen);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  opacity: 0.8;
-}
-
-.solved #tick {
-  visibility: visible;
-}
-
-.solved #tick path {
-  animation: draw 0.7s ease-out;
-}
-
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
+:root[data-theme="dark"] .pattern s.note::after {
+  border-color: #a3112a;
 }
 
 .controls {
@@ -354,81 +453,105 @@ s.note::after {
   gap: 8px;
 }
 
-/* The clock shows when there is nothing to say. */
-.messages {
-  display: grid;
-  min-height: 24px;
-  text-align: center;
-}
-
-.messages > * {
-  grid-area: 1 / 1;
-}
-
-#status:not(:empty) + #clock {
-  visibility: hidden;
+.info {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--quiet);
+  font-size: 14px;
 }
 
 #clock {
-  color: var(--quiet);
+  color: var(--text);
+  font: 600 18px/1.3 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-}
-
-.solved #status {
-  color: var(--pen);
-  font-weight: 600;
-}
-
-#keypad {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-
-#keypad button {
-  height: 48px;
-  padding: 0;
-  color: var(--ink);
-  font: 30px/1 var(--written);
-}
-
-.noting #keypad button:not(.erase) {
-  font-size: 21px;
-}
-
-#keypad button.erase {
-  color: var(--print);
-  font: inherit;
-}
-
-/* All nine are on the board. */
-#keypad button.done {
-  border-color: var(--rule-light);
-  background: transparent;
-  color: var(--disabled);
 }
 
 .tools {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  gap: 4px;
 }
 
 .tools button {
-  padding: 0;
+  display: grid;
+  justify-items: center;
+  padding: 6px 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-/* The hint takes the place of the keys. */
-.hinting :is(#keypad, .tools, .keys, .messages, .more) {
+.tools button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+#keypad {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+
+#keypad button {
+  display: grid;
+  gap: 3px;
+  place-content: center;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 400 27px/1 var(--digits);
+}
+
+/* How many are left to place. */
+#keypad small {
+  color: var(--quiet);
+  font-size: 12px;
+  text-align: center;
+}
+
+#keypad .done {
+  opacity: 0.4;
+}
+
+#keypad .done small {
+  visibility: hidden;
+}
+
+/* As small as the notes they write. */
+.noting #keypad button {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  font-size: 18px;
+}
+
+#status {
+  color: var(--text);
+}
+
+#status:empty {
   display: none;
 }
 
-#hint-panel:not([hidden]) {
+.solved #status {
+  color: var(--right);
+  font-weight: 700;
+}
+
+.hinting :is(#keypad, .tools, .more, .invite, .keys, #status) {
+  display: none;
+}
+
+#hint-panel {
   display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1.5px solid var(--rule);
-  background: var(--paper);
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
 #hint-panel h2 {
@@ -442,20 +565,15 @@ s.note::after {
   font-weight: 400;
 }
 
+/* Room for most explanations, so that the buttons stay put. */
 #hint-text {
-  /* Room for the longest explanations, so that the buttons stay put. */
-  min-height: 4.5em;
-}
-
-/* English takes more lines. */
-:root:lang(en) #hint-text {
-  min-height: 6em;
+  min-height: 4.8em;
 }
 
 .hint-actions {
   display: grid;
   grid-template-columns: 1fr 2fr;
-  gap: 6px;
+  gap: 8px;
 }
 
 .hint-actions button {
@@ -463,24 +581,213 @@ s.note::after {
   white-space: nowrap;
 }
 
-#hint-next {
-  background: var(--rule);
-  color: var(--on-rule);
+.more {
+  display: flex;
+  gap: 8px;
+}
+
+.more button {
+  flex: 1 1 auto;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.invite {
+  display: block;
+  padding: 12px 16px;
+  border-left: 4px solid #ffd84d;
+  background: var(--surface);
+  color: var(--quiet);
+  font-size: 14px;
+  text-decoration: none;
+  text-wrap: pretty;
+}
+
+.invite b {
+  display: block;
+  color: var(--text);
+  font-size: 16px;
 }
 
 .keys {
   display: none;
   color: var(--quiet);
+  font-size: 13px;
+}
+
+/* The lessons. */
+#learn-page {
+  padding-top: 12px;
+}
+
+#contents h1 {
+  font-size: 26px;
+  line-height: 1.3;
+}
+
+#progress {
+  color: var(--quiet);
   font-size: 14px;
 }
 
+#contents h2 {
+  margin-top: 20px;
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+#contents ul {
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+#contents a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+#contents .learned::after {
+  content: "✓";
+  color: var(--right);
+  font-weight: 700;
+}
+
+#lesson h1 {
+  font-size: 28px;
+  line-height: 1.3;
+}
+
+.back {
+  display: inline-block;
+  padding: 6px 0;
+}
+
+.words {
+  display: grid;
+  gap: 10px;
+  max-width: 42em;
+  margin-top: 8px;
+}
+
+.words ol {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.4em;
+}
+
+.lesson-level {
+  color: var(--quiet);
+}
+
+.boards {
+  display: grid;
+  gap: 32px;
+  margin-top: 24px;
+}
+
+.boards h2 {
+  font-size: 19px;
+}
+
+:is(figcaption, .question) {
+  margin-bottom: 12px;
+}
+
+:is(figure, .practice) .grid {
+  max-width: 440px;
+}
+
+:is(figure, .practice) .note {
+  font-size: 3.5cqw;
+  line-height: 0.85;
+}
+
+.answer-keys {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  max-width: 440px;
+  margin-top: 10px;
+}
+
+.answer-keys button {
+  padding: 0;
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 400 22px/1 var(--digits);
+}
+
+.reply {
+  min-height: 1.6em;
+  margin-top: 10px;
+}
+
+.reply[data-kind="wrong"] {
+  color: var(--wrong);
+}
+
+.reply[data-kind="right"] {
+  color: var(--right);
+}
+
+.practice-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.steps a {
+  padding: 8px 0;
+}
+
+.onward {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+@media (max-width: 799px) {
+  .at-contents #lesson,
+  body:not(.at-contents) #contents {
+    display: none;
+  }
+
+  #contents a {
+    background: var(--surface);
+  }
+
+  #contents li + li {
+    margin-top: 4px;
+  }
+}
+
 dialog {
-  width: min(360px, 100vw - 32px);
+  width: min(400px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 24px;
-  border: 3px solid var(--rule);
-  background: var(--paper);
-  color: var(--print);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
 }
 
 dialog::backdrop {
@@ -489,94 +796,38 @@ dialog::backdrop {
 
 dialog form {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 dialog h2 {
-  font-size: 20px;
+  font-size: 22px;
+  line-height: 1.3;
 }
 
-#guide {
-  width: min(720px, 100vw - 2 * var(--gap));
-  max-height: calc(100dvh - 2 * var(--gap));
-  padding: 0 24px 24px;
-  overscroll-behavior: contain;
-}
-
-/* Stays in view, so that the way back is never far. */
-#guide form {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-inline: -24px;
-  padding: 12px 24px;
-  border-bottom: 1.5px solid var(--rule);
-  background: var(--paper);
-}
-
-#guide > section {
-  margin-top: 24px;
-}
-
-#guide h3 {
-  margin-bottom: 6px;
-  font-size: 20px;
-}
-
-#guide h4 {
-  font-size: 17px;
-}
-
-#guide p + p,
-#guide ol + p {
-  margin-top: 8px;
-}
-
-#guide ol {
-  padding-left: 1.4em;
-}
-
-#guide li + li {
-  margin-top: 4px;
-}
-
-.lesson {
+.row-of-two {
   display: grid;
-  align-items: start;
-  gap: 12px 28px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
-#guide-lessons .lesson {
-  margin-top: 28px;
+#win-dialog {
+  text-align: center;
 }
 
-.lesson-level {
+#win-time {
+  color: var(--accent);
+  font: 600 60px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+#win-level,
+#win-news,
+.small {
   color: var(--quiet);
+}
+
+.small {
   font-size: 14px;
-}
-
-.diagram {
-  max-width: 340px;
-  border-width: 2px;
-}
-
-.diagram .cell.same {
-  background: var(--same);
-}
-
-figcaption {
-  max-width: 340px;
-  margin-top: 6px;
-  font-size: 14px;
-}
-
-@media (min-width: 700px) {
-  .lesson {
-    grid-template-columns: 1fr 300px;
-  }
 }
 
 #stats-dialog table {
@@ -586,7 +837,7 @@ figcaption {
 
 #stats-dialog :is(th, td) {
   padding: 8px 0;
-  border-bottom: 1px solid var(--rule-light);
+  border-bottom: 1px solid var(--line);
   font-weight: 400;
   text-align: right;
 }
@@ -595,109 +846,164 @@ figcaption {
   text-align: left;
 }
 
-#stats-dialog tbody td {
-  color: var(--ink);
-}
-
-.small {
-  color: var(--quiet);
-  font-size: 14px;
-}
-
-.choices {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.more {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-}
-
-/* While taking notes, this one takes the place of the others. */
-body:not(.noting) #fill-notes,
-.noting .more .quiet {
-  display: none;
-}
-
-.more button {
-  min-height: 28px;
-  padding: 0 8px;
-  background: transparent;
-  color: var(--quiet);
-}
-
-.quiet {
-  border-color: transparent;
-}
-
-/* Side by side when there is width to spare. */
-@media (min-width: 800px), (min-width: 600px) and (max-height: 560px) {
-  main {
-    --board: min(100vw - 300px, 100dvh - 90px, 640px);
-    grid-template-columns: var(--board) 236px;
-    gap: var(--gap) 28px;
-    width: max-content;
+/* Room for the pages beside the name. */
+@media (min-width: 600px) {
+  .bar {
+    gap: 32px;
+    padding-inline: 24px;
   }
 
-  header {
-    grid-column: 1 / -1;
+  .brand {
+    height: 60px;
+    margin: 0;
+  }
+
+  #site-nav {
+    display: flex;
+    order: 0;
+    gap: 28px;
+    width: auto;
+    margin-right: auto;
+  }
+
+  #site-nav a {
+    padding: 17px 0 14px;
+  }
+
+  main {
+    padding-inline: 24px;
+  }
+}
+
+/* The keys go beside the board. */
+@media (min-width: 800px), (min-width: 600px) and (max-height: 560px) {
+  #play-page {
+    --board: min(100vw - 390px, 100dvh - 150px, 620px);
+    grid-template: auto 1fr / var(--board) minmax(300px, 380px);
+    gap: 12px 40px;
+    justify-content: center;
+    width: auto;
+    padding-top: 12px;
+  }
+
+  .play-head {
+    grid-column: 1;
+  }
+
+  #levels {
+    justify-content: start;
+    gap: 4px;
+  }
+
+  #board {
+    grid-column: 1;
+    align-self: start;
   }
 
   .controls {
+    grid-row: 1 / 3;
+    grid-column: 2;
     align-content: start;
+    gap: 12px;
   }
 
-  :root:lang(en) #hint-text {
-    min-height: 9em;
+  .info {
+    align-items: center;
+    min-height: 36px;
   }
 
-  .more {
-    order: 2;
-    justify-content: start;
-  }
-
-  /* Right below the button that turns notes on. */
-  .noting .more {
-    order: 0;
-  }
-
-  .more .quiet {
-    padding: 0;
-  }
-
-  :root:lang(en) .tools button {
-    font-size: 14px;
-  }
-
-  /* Below the keys, so that they line up with the top of the board. */
-  .messages {
-    order: 1;
-    text-align: left;
+  #clock {
+    font-size: 26px;
   }
 
   #keypad {
     grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
   }
 
-  #keypad .erase {
-    grid-column: 1 / -1;
+  #keypad button {
+    height: 68px;
+    font-size: 32px;
+  }
+
+  .noting #keypad button {
+    font-size: 22px;
+  }
+
+  #hint-text {
+    min-height: 9.6em;
   }
 }
 
-@media (min-width: 800px) and (min-height: 561px) {
-  body {
-    padding-top: 28px;
+@media (min-width: 600px) and (max-height: 560px) {
+  #play-page {
+    --board: min(100vw - 390px, 100dvh - 84px, 620px);
+    padding-top: 0;
   }
 
-  main {
-    --board: min(100vw - 320px, 100dvh - 120px, 640px);
+  #keypad button {
+    height: 46px;
+    font-size: 24px;
   }
 
-  #keypad button:not(.erase) {
-    height: 64px;
+  .invite,
+  .keys {
+    display: none !important;
+  }
+}
+
+@media (min-width: 800px) {
+  #learn-page {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 48px;
+    padding-top: 24px;
+  }
+
+  #contents {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+  }
+
+  #contents h1 {
+    font-size: 20px;
+  }
+
+  #contents a {
+    min-height: 36px;
+  }
+
+  #contents [aria-current] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .back {
+    display: none;
+  }
+}
+
+/* The example stays in view next to the question. */
+@media (min-width: 980px) {
+  .boards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Boards line up however long the text above them is. */
+  .boards > * {
+    display: grid;
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+
+  .boards figcaption,
+  .boards .question {
+    min-height: 3.2em;
   }
 }
 
@@ -706,13 +1012,19 @@ body:not(.noting) #fill-notes,
     display: block;
   }
 
-  button:hover:not(:disabled, [aria-pressed="true"], #hint-next) {
+  :is(button, .site-tools a, #contents a):hover:not(:disabled, .primary, [aria-pressed="true"], [aria-current]) {
     background: var(--hover);
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .solved #tick path {
-    animation: none;
+  :is(#keypad, .answer-keys) button:hover:not(:disabled) {
+    background: var(--selected);
+  }
+
+  button.primary:hover {
+    filter: brightness(1.12);
+  }
+
+  #site-nav a:hover {
+    color: var(--text);
   }
 }

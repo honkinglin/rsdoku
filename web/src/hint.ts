@@ -34,7 +34,7 @@ export function nameCell(cell: number): string {
   return pick(`第${row}行第${col}列`, `row ${row}, column ${col}`);
 }
 
-function nameUnit(unit: number | undefined): string {
+export function nameUnit(unit: number | undefined): string {
   if (unit === undefined) return "";
   const kind = Math.floor(unit / 9);
   const number = (unit % 9) + 1;
@@ -44,8 +44,8 @@ function nameUnit(unit: number | undefined): string {
   );
 }
 
-export function nameTechnique(step: HintStep): string {
-  return pick(...NAMES[step.technique]);
+export function nameTechnique(technique: Technique): string {
+  return pick(...NAMES[technique]);
 }
 
 /** For an XY-wing, the two digits of its first cell as a bit set, and the digit

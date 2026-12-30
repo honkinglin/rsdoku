@@ -20,6 +20,7 @@ export interface Session {
 const KEYS: Record<Slot, string> = { free: "rsdoku.game", daily: "rsdoku.daily" };
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
+const LEARNED_KEY = "rsdoku.learned";
 
 /** Returns false if the browser refuses to store data. */
 export function store(session: Session): boolean {
@@ -91,5 +92,23 @@ export function storeStats(stats: Stats) {
     localStorage.setItem(STATS_KEY, JSON.stringify(stats));
   } catch {
     // The player has already been told that saving does not work.
+  }
+}
+
+/** The lessons whose practice was solved. */
+export function learnedLessons(): Set<string> {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(LEARNED_KEY) ?? "[]");
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function storeLearned(id: string) {
+  try {
+    localStorage.setItem(LEARNED_KEY, JSON.stringify([...learnedLessons().add(id)]));
+  } catch {
+    // Only the check marks are lost.
   }
 }

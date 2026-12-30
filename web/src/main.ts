@@ -28,6 +28,7 @@ import {
   storeTime,
 } from "./storage";
 import { isDark, startTheme, switchTheme } from "./theme";
+import { countVisits } from "./visits";
 
 const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
   [Difficulty.Easy]: ["简单", "Easy"],
@@ -688,6 +689,7 @@ async function main() {
     if (session) storeTime(session);
   });
 
+  countVisits();
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     // Without it, the game still works while there is a network.
     navigator.serviceWorker.register("./sw.js").catch(console.warn);

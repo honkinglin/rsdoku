@@ -114,6 +114,8 @@ npm run build && npm test  # 生产构建和绑定测试
 
 推送到 `main` 后，CI 通过就会自动发布到 GitHub Pages。新仓库要先把 Settings > Pages > Source 设为 “GitHub Actions”。
 
+也可以部署到 [Vercel](https://vercel.com)：在那里导入仓库即可，构建方式已写在 `vercel.json` 里。这个版本会用 Vercel Web Analytics 统计访问量，要先在项目里开启。
+
 ## 发布新版本
 
 1. 在 `Cargo.toml` 里改版本号，运行 `cargo check` 更新 `Cargo.lock`。

@@ -8,6 +8,7 @@
 - Lessons to work through instead of a single guide. All but one have practice,
   with as many questions as you like, and hints link to the lesson on their
   technique.
+- The website can be deployed to Vercel, where it counts visits without cookies.
 - Dark colors in the browser. They follow the system unless you choose.
 
 ## 0.3.0

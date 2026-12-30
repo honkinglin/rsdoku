@@ -137,6 +137,10 @@ changing it.
 Pushing to `main` publishes the web game to GitHub Pages once CI passes. In a
 new repository, first set Settings > Pages > Source to "GitHub Actions".
 
+It can also be hosted on [Vercel](https://vercel.com): import the repository
+there, and `vercel.json` takes care of the rest. That build counts visits with
+Vercel Web Analytics, once it is enabled for the project.
+
 ## Releasing
 
 1. Set the new version in `Cargo.toml` and run `cargo check` to update

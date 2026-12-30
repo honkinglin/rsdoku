@@ -1,19 +1,6 @@
 import { type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import { pick } from "./language";
-
-const NAMES: Record<Technique, [chinese: string, english: string]> = {
-  [Technique.HiddenSingle]: ["唯一位置", "Hidden single"],
-  [Technique.NakedSingle]: ["唯一数字", "Naked single"],
-  [Technique.LockedCandidates]: ["区块排除", "Locked candidates"],
-  [Technique.NakedPair]: ["显性数对", "Naked pair"],
-  [Technique.HiddenPair]: ["隐性数对", "Hidden pair"],
-  [Technique.NakedTriple]: ["显性三数组", "Naked triple"],
-  [Technique.HiddenTriple]: ["隐性三数组", "Hidden triple"],
-  [Technique.XWing]: ["X-Wing", "X-wing"],
-  [Technique.Skyscraper]: ["摩天楼", "Skyscraper"],
-  [Technique.XyWing]: ["XY-Wing", "XY-wing"],
-  [Technique.Swordfish]: ["剑鱼", "Swordfish"],
-};
+import { NAMES } from "./lesson-names";
 
 /** The digits in a bit set, where bit `d - 1` stands for digit `d`. */
 export function digitsIn(bits: number): number[] {
@@ -45,7 +32,7 @@ export function nameUnit(unit: number | undefined): string {
 }
 
 export function nameTechnique(technique: Technique): string {
-  return pick(...NAMES[technique]);
+  return pick(...NAMES[Technique[technique] as keyof typeof Technique]);
 }
 
 /** For an XY-wing, the two digits of its first cell as a bit set, and the digit

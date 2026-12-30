@@ -4,8 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f6fb" />
-    <meta name="description" content="Sudoku with hints that explain their reasoning. 数独，提示会讲清楚每一步的理由。" />
-    <title>Sudoku 数独</title>
+    <!-- about -->
+    <title>Sudoku 数独 | rsdoku</title>
+    <!-- /about -->
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
@@ -23,7 +24,8 @@
         const root = document.documentElement;
         const known = navigator.languages.find((language) => /^(zh|en)\b/i.test(language));
         const language = read("rsdoku.language") ?? known ?? "en";
-        root.lang = /^zh/i.test(language) ? "zh-CN" : "en";
+        // Lessons are in one language only.
+        if (!root.dataset.root) root.lang = /^zh/i.test(language) ? "zh-CN" : "en";
         const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         root.dataset.theme = read("rsdoku.theme") ?? system;
       })();
@@ -40,7 +42,7 @@
         <nav id="site-nav">
           <a href="#play" data-page="play"><span lang="zh">数独</span><span lang="en">Play</span></a>
           <a href="#daily" data-page="daily"><span lang="zh">每日一题</span><span lang="en">Daily</span></a>
-          <a href="#learn" data-page="learn"><span lang="zh">教程</span><span lang="en">Learn</span></a>
+          <a href="./en/learn/" data-page="learn" class="to-lessons"><span lang="zh">教程</span><span lang="en">Learn</span></a>
         </nav>
         <div class="site-tools">
           <button id="stats" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V4M19 20V9"/></svg></button>
@@ -52,6 +54,7 @@
     </header>
 
     <main>
+      <!-- play -->
       <div id="play-page">
         <div class="play-head">
           <h1 id="play-title"></h1>
@@ -94,24 +97,18 @@
             <button id="fill-notes" type="button"><span lang="zh">填入候选</span><span lang="en">Fill notes</span></button>
             <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
           </div>
-          <a class="invite" href="#learn">
+          <a class="invite to-lessons" href="./en/learn/">
             <b><span lang="zh">第一次玩数独？</span><span lang="en">New to Sudoku?</span></b>
             <span lang="zh">从规则开始，一步步学会，每课都有练习。</span><span lang="en">Start with the rules and learn step by step, with practice in every lesson.</span>
           </a>
           <p class="keys"><span lang="zh">键盘：方向键移动，1–9 填数，退格擦除，N 笔记，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, 1–9 fill in, Backspace erases, N notes, F fills notes, H hint, Ctrl/⌘+Z undoes</span></p>
         </div>
       </div>
-
-      <div id="learn-page" hidden>
-        <nav id="contents">
-          <h1><span lang="zh">学数独</span><span lang="en">Learn Sudoku</span></h1>
-          <p id="progress"></p>
-          <div id="lesson-list"></div>
-        </nav>
-        <article id="lesson"></article>
-      </div>
+      <!-- /play -->
+      <!-- learn -->
     </main>
 
+    <!-- play -->
     <dialog id="win-dialog" aria-labelledby="win-title">
       <form method="dialog">
         <h2 id="win-title"><span lang="zh">完成了！</span><span lang="en">Solved!</span></h2>
@@ -125,6 +122,7 @@
         </div>
       </form>
     </dialog>
+    <!-- /play -->
 
     <dialog id="stats-dialog" aria-labelledby="stats-title">
       <form method="dialog">
@@ -148,6 +146,7 @@
       </form>
     </dialog>
 
+    <!-- play -->
     <dialog id="replace-dialog" aria-labelledby="replace-title">
       <form method="dialog">
         <h2 id="replace-title"></h2>
@@ -158,5 +157,6 @@
         </div>
       </form>
     </dialog>
+    <!-- /play -->
   </body>
 </html>

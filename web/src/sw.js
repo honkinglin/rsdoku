@@ -27,12 +27,12 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Some servers say that files vary by origin, but these are the same for all.
-const cached = (request) =>
-  caches.open(CACHE).then((cache) => cache.match(request, { ignoreVary: true }));
+const cached = (request, options = { ignoreVary: true }) =>
+  caches.open(CACHE).then((cache) => cache.match(request, options));
 
 /** The newest page, or the stored one if the network is missing or slow. */
 async function page(request) {
-  const stored = await cached("./");
+  const stored = await cached(request, { ignoreVary: true, ignoreSearch: true });
   if (!stored) return fetch(request);
   try {
     const response = await fetch(request, { signal: AbortSignal.timeout(3000) });

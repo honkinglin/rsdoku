@@ -8,6 +8,8 @@
 - Lessons to work through instead of a single guide. All but one have practice,
   with as many questions as you like, and hints link to the lesson on their
   technique.
+- Every lesson has a page of its own in each language, for search engines to
+  find and for sharing with a preview. Old links to lessons lead there.
 - The website is now at <https://rsdoku.vercel.app>, where it counts visits
   without cookies. Links shared from the terminal lead there. The old address
   still works, but games and statistics do not move between the two.

@@ -1,19 +1,23 @@
-import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
-import examples from "./examples.json";
-import { buildGrid, hintNotes, setDigit } from "./grid";
-import { digitsIn, explain, nameTechnique, unitContains } from "./hint";
-import { pick } from "./language";
-import { buildPractice } from "./practice";
+// The words of the lessons. The build puts them into pages, so this file must
+// work without a browser.
+import type examples from "./examples.json";
+import { type Bilingual, NAMES, slug } from "./lesson-names.ts";
 
-type Bilingual = [chinese: string, english: string];
-type TechniqueLesson = { example: keyof typeof examples; level: Bilingual; text: Bilingual };
+type Example = keyof typeof examples;
+type TechniqueLesson = { example: Example; level: Bilingual; text: Bilingual };
 
 export interface Lesson {
-  /** Its name in the address bar. */
+  /** Its name in the address. */
   id: string;
-  title: () => string;
+  title: Bilingual;
   group: Bilingual;
-  fill: (words: HTMLElement, boards: HTMLElement, onDone: () => void) => void;
+  /** Which puzzles it takes. */
+  level?: Bilingual;
+  /** Things to do, before the text. */
+  list?: Bilingual[];
+  text: Bilingual[];
+  /** The technique to show and practice. */
+  example?: Example;
 }
 
 /** From easy to hard. */
@@ -92,9 +96,6 @@ const TECHNIQUES: TechniqueLesson[] = [
   },
 ];
 
-const SOLVED =
-  "659178234728634951314259786187463592542981367936725418891342675473516829265897143";
-
 const RULES: Bilingual[] = [
   [
     "棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。",
@@ -133,6 +134,11 @@ const START: Bilingual[] = [
   ],
 ];
 
+const LOGIC: Bilingual = [
+  "这里的每道题都只有一个解，靠推理就能做完，不需要猜。",
+  "Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.",
+];
+
 const BASICS: Bilingual = ["入门", "Basics"];
 const GROUPS: Bilingual[] = [
   ["基础技巧", "First techniques"],
@@ -144,142 +150,17 @@ function groupOf(index: number): Bilingual {
   return GROUPS[index < 2 ? 0 : index < 6 ? 1 : 2] ?? BASICS;
 }
 
-const slug = (name: string) => name.replace(/(?<!^)[A-Z]/g, "-$&").toLowerCase();
-
 export const LESSONS: Lesson[] = [
-  { id: "rules", title: () => pick("规则", "The rules"), group: BASICS, fill: fillRules },
-  { id: "start", title: () => pick("从哪里开始", "Where to start"), group: BASICS, fill: fillStart },
+  { id: "rules", title: ["规则", "The rules"], group: BASICS, text: RULES },
+  { id: "start", title: ["从哪里开始", "Where to start"], group: BASICS, list: START, text: [LOGIC] },
   ...TECHNIQUES.map(
-    (lesson, index): Lesson => ({
-      id: slug(lesson.example),
-      title: () => nameTechnique(Technique[lesson.example]),
+    ({ example, level, text }, index): Lesson => ({
+      id: slug(example),
+      title: NAMES[example],
       group: groupOf(index),
-      fill: (words, boards, onDone) => fillTechnique(lesson, words, boards, onDone),
+      level,
+      text: [text],
+      example,
     }),
   ),
 ];
-
-/** The lesson that covers a technique. Triples are in the lessons on pairs. */
-export function lessonFor(technique: Technique): string {
-  return slug(Technique[technique] ?? "").replace("triple", "pair");
-}
-
-function paragraph(text: string, className = ""): HTMLElement {
-  const element = document.createElement("p");
-  element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-/** One row, one column and one box, to show what each must hold. */
-function fillRules(words: HTMLElement, boards: HTMLElement, onDone: () => void) {
-  words.append(...RULES.map((text) => paragraph(pick(...text))));
-  const units = [1, 9 + 4, 18 + 6];
-  const caption = pick(
-    "一行、一列和一宫里，1 到 9 都各出现一次。",
-    "A row, a column and a box, each with 1 to 9 once.",
-  );
-  const diagram = drawDiagram(SOLVED, caption, (cell, index) => {
-    cell.classList.toggle(
-      "unit",
-      units.some((unit) => unitContains(unit, index)),
-    );
-  });
-  boards.append(diagram, buildPractice(SOLVED, null, onDone));
-}
-
-function fillStart(words: HTMLElement, _boards: HTMLElement, onDone: () => void) {
-  const list = document.createElement("ol");
-  list.append(
-    ...START.map((text) => {
-      const item = document.createElement("li");
-      item.textContent = pick(...text);
-      return item;
-    }),
-  );
-  const end = pick(
-    "这里的每道题都只有一个解，靠推理就能做完，不需要猜。",
-    "Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.",
-  );
-  words.append(list, paragraph(end));
-  // There is nothing to practice here.
-  onDone();
-}
-
-function fillTechnique(
-  { example, level, text }: TechniqueLesson,
-  words: HTMLElement,
-  boards: HTMLElement,
-  onDone: () => void,
-) {
-  const puzzle = examples[example];
-  const game = Game.fromPuzzle(puzzle);
-  const step = game.hint()[0];
-  game.free();
-  if (step?.technique !== Technique[example]) throw new Error(`no ${example} in its example`);
-
-  words.append(paragraph(pick(...level), "lesson-level"), paragraph(pick(...text)));
-  const units = unitsOf(step);
-  const blockers = blockersOf(step, puzzle);
-  const diagram = drawDiagram(puzzle, explain(step, true), (cell, index) => {
-    cell.classList.toggle(
-      "unit",
-      units.some((unit) => unitContains(unit, index)),
-    );
-    cell.classList.toggle("pattern", step.cells.includes(index));
-    cell.classList.toggle("same", blockers.includes(index));
-    if (puzzle[index] !== ".") return;
-    if (step.removed.some(Boolean)) cell.replaceChildren(...hintNotes(step, index));
-    else if (step.cells.includes(index)) setDigit(cell, digitsIn(step.digits)[0] ?? 0);
-  });
-  boards.append(diagram, buildPractice(puzzle, Technique[example], onDone));
-}
-
-/** The units to shade. A naked single is not about one unit, but follows from
-    all three around its cell. */
-function unitsOf(step: HintStep): number[] {
-  const [cell] = step.cells;
-  if (step.technique !== Technique.NakedSingle || cell === undefined) return [...step.units];
-  return Array.from({ length: 27 }, (_, unit) => unit).filter((unit) => unitContains(unit, cell));
-}
-
-/** The digits that keep a hidden single out of the other cells of its box. */
-function blockersOf(step: HintStep, puzzle: string): number[] {
-  const [box] = step.units;
-  if (step.technique !== Technique.HiddenSingle || box === undefined) return [];
-  const digit = digitsIn(step.digits).join("");
-  const indices = [...puzzle].map((_, index) => index);
-  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(box, index));
-  return indices.filter(
-    (index) =>
-      puzzle[index] === digit &&
-      empty.some(
-        (cell) => cell % 9 === index % 9 || Math.floor(cell / 9) === Math.floor(index / 9),
-      ),
-  );
-}
-
-function drawDiagram(
-  digits: string,
-  caption: string,
-  mark: (cell: HTMLElement, index: number) => void,
-): HTMLElement {
-  const figure = document.createElement("figure");
-  const title = document.createElement("h2");
-  title.textContent = pick("例子", "Example");
-  const grid = document.createElement("div");
-  // The caption says what matters. Reading out 81 cells would not help.
-  grid.setAttribute("aria-hidden", "true");
-  buildGrid(grid).forEach((cell, index) => {
-    const digit = digits[index];
-    if (digit !== ".") {
-      cell.classList.add("given");
-      setDigit(cell, Number(digit));
-    }
-    mark(cell, index);
-  });
-  const words = document.createElement("figcaption");
-  words.textContent = caption;
-  figure.append(title, words, grid);
-  return figure;
-}

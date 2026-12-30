@@ -1,0 +1,98 @@
+import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
+import examples from "./examples.json";
+import { buildGrid, hintNotes, setDigit } from "./grid";
+import { digitsIn, explain, unitContains } from "./hint";
+import { pick } from "./language";
+import { buildPractice } from "./practice";
+
+const SOLVED =
+  "659178234728634951314259786187463592542981367936725418891342675473516829265897143";
+
+/** One row, one column and one box, to show what each must hold. */
+export function rulesBoards(onDone: () => void): HTMLElement[] {
+  const units = [1, 9 + 4, 18 + 6];
+  const caption = pick(
+    "一行、一列和一宫里，1 到 9 都各出现一次。",
+    "A row, a column and a box, each with 1 to 9 once.",
+  );
+  const diagram = drawDiagram(SOLVED, caption, (cell, index) => {
+    cell.classList.toggle(
+      "unit",
+      units.some((unit) => unitContains(unit, index)),
+    );
+  });
+  return [diagram, buildPractice(SOLVED, null, onDone)];
+}
+
+/** An example of a technique, and practice. */
+export function techniqueBoards(example: keyof typeof examples, onDone: () => void): HTMLElement[] {
+  const puzzle = examples[example];
+  const game = Game.fromPuzzle(puzzle);
+  const step = game.hint()[0];
+  game.free();
+  if (step?.technique !== Technique[example]) throw new Error(`no ${example} in its example`);
+
+  const units = unitsOf(step);
+  const blockers = blockersOf(step, puzzle);
+  const diagram = drawDiagram(puzzle, explain(step, true), (cell, index) => {
+    cell.classList.toggle(
+      "unit",
+      units.some((unit) => unitContains(unit, index)),
+    );
+    cell.classList.toggle("pattern", step.cells.includes(index));
+    cell.classList.toggle("same", blockers.includes(index));
+    if (puzzle[index] !== ".") return;
+    if (step.removed.some(Boolean)) cell.replaceChildren(...hintNotes(step, index));
+    else if (step.cells.includes(index)) setDigit(cell, digitsIn(step.digits)[0] ?? 0);
+  });
+  return [diagram, buildPractice(puzzle, Technique[example], onDone)];
+}
+
+/** The units to shade. A naked single is not about one unit, but follows from
+    all three around its cell. */
+function unitsOf(step: HintStep): number[] {
+  const [cell] = step.cells;
+  if (step.technique !== Technique.NakedSingle || cell === undefined) return [...step.units];
+  return Array.from({ length: 27 }, (_, unit) => unit).filter((unit) => unitContains(unit, cell));
+}
+
+/** The digits that keep a hidden single out of the other cells of its box. */
+function blockersOf(step: HintStep, puzzle: string): number[] {
+  const [box] = step.units;
+  if (step.technique !== Technique.HiddenSingle || box === undefined) return [];
+  const digit = digitsIn(step.digits).join("");
+  const indices = [...puzzle].map((_, index) => index);
+  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(box, index));
+  return indices.filter(
+    (index) =>
+      puzzle[index] === digit &&
+      empty.some(
+        (cell) => cell % 9 === index % 9 || Math.floor(cell / 9) === Math.floor(index / 9),
+      ),
+  );
+}
+
+function drawDiagram(
+  digits: string,
+  caption: string,
+  mark: (cell: HTMLElement, index: number) => void,
+): HTMLElement {
+  const figure = document.createElement("figure");
+  const title = document.createElement("h2");
+  title.textContent = pick("例子", "Example");
+  const grid = document.createElement("div");
+  // The caption says what matters. Reading out 81 cells would not help.
+  grid.setAttribute("aria-hidden", "true");
+  buildGrid(grid).forEach((cell, index) => {
+    const digit = digits[index];
+    if (digit !== ".") {
+      cell.classList.add("given");
+      setDigit(cell, Number(digit));
+    }
+    mark(cell, index);
+  });
+  const words = document.createElement("figcaption");
+  words.textContent = caption;
+  figure.append(title, words, grid);
+  return figure;
+}

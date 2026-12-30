@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#d5e6da" />
+    <meta name="theme-color" content="#d5e6da" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1a15" media="(prefers-color-scheme: dark)" />
     <meta name="description" content="Sudoku with hints that explain their reasoning. 数独，提示会讲清楚每一步的理由。" />
     <title>Sudoku 数独</title>
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -102,7 +103,7 @@
               棋盘有 9 行、9 列，粗线又把它分成 9 个 3×3 的宫。把空格填满，让每一行、每一列、每一宫里，1
               到 9 都正好各出现一次。
             </p>
-            <p>黑色的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
+            <p>粗体的印刷数字是题目，不能改。蓝色的手写数字是你填的，随时可以擦除或撤销。</p>
           </div>
           <div lang="en">
             <p>
@@ -111,7 +112,7 @@
               to 9 exactly once.
             </p>
             <p>
-              The black printed digits are the puzzle and cannot be changed. The blue handwritten ones
+              The bold printed digits are the puzzle and cannot be changed. The blue handwritten ones
               are yours, to erase or undo at any time.
             </p>
           </div>

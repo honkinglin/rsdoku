@@ -23,6 +23,7 @@ hints that explain their reasoning.
   browser and the terminal, and any puzzle can be shared as a link.
 - **Times and statistics.** See your best times without hints, and how many daily
   puzzles you solved in a row. The browser and the terminal each keep their own.
+- **Dark mode** in the browser, following your system.
 - **Works offline.** After the first visit, the web game opens without a network,
   and it can be installed like an app.
 - **Notes that keep themselves tidy.** Note all candidates at once, and filling in

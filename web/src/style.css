@@ -10,11 +10,38 @@
   --pen: #c8202f;
   --same: #fff0a8;
   --selected: #c4d8ff;
+  --unit: #dff0e5;
+  --hover: #eaf4ed;
+  --quiet: #40594b;
+  --disabled: #587063;
+  --on-rule: #ffffff;
+  --backdrop: rgb(21 36 28 / 0.45);
 
   --printed: "Atkinson Hyperlegible", system-ui, sans-serif;
   --written: "Patrick Hand", "Comic Sans MS", cursive;
   --gap: 12px;
-  color-scheme: light;
+  color-scheme: light dark;
+}
+
+/* The same book under a dim lamp. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #0f1a15;
+    --paper: #18251e;
+    --rule: #62a684;
+    --rule-light: #3a5847;
+    --print: #eaf2ec;
+    --ink: #a3bcff;
+    --pen: #ff7d7d;
+    --same: #4f4816;
+    --selected: #2b4275;
+    --unit: #243d30;
+    --hover: #22342a;
+    --quiet: #a9c2b3;
+    --disabled: #8aa294;
+    --on-rule: #0f1a15;
+    --backdrop: rgb(0 0 0 / 0.6);
+  }
 }
 
 * {
@@ -145,13 +172,13 @@ button:active {
 button:disabled {
   border-color: var(--rule-light);
   background: transparent;
-  color: #587063;
+  color: var(--disabled);
   cursor: default;
 }
 
 button[aria-pressed="true"] {
   background: var(--rule);
-  color: #fff;
+  color: var(--on-rule);
 }
 
 :focus-visible {
@@ -233,7 +260,7 @@ button[aria-pressed="true"] {
 
 .hinting #board .cell.unit,
 .diagram .cell.unit {
-  background: #dff0e5;
+  background: var(--unit);
 }
 
 .hinting #board .cell.pattern,
@@ -343,7 +370,7 @@ s.note::after {
 }
 
 #clock {
-  color: #40594b;
+  color: var(--quiet);
   font-variant-numeric: tabular-nums;
 }
 
@@ -378,7 +405,7 @@ s.note::after {
 #keypad button.done {
   border-color: var(--rule-light);
   background: transparent;
-  color: #587063;
+  color: var(--disabled);
 }
 
 .tools {
@@ -410,7 +437,7 @@ s.note::after {
 
 #hint-count {
   margin-left: 4px;
-  color: #40594b;
+  color: var(--quiet);
   font-size: 14px;
   font-weight: 400;
 }
@@ -438,12 +465,12 @@ s.note::after {
 
 #hint-next {
   background: var(--rule);
-  color: #fff;
+  color: var(--on-rule);
 }
 
 .keys {
   display: none;
-  color: #40594b;
+  color: var(--quiet);
   font-size: 14px;
 }
 
@@ -457,7 +484,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(21 36 28 / 0.45);
+  background: var(--backdrop);
 }
 
 dialog form {
@@ -527,7 +554,7 @@ dialog h2 {
 }
 
 .lesson-level {
-  color: #40594b;
+  color: var(--quiet);
   font-size: 14px;
 }
 
@@ -573,7 +600,7 @@ figcaption {
 }
 
 .small {
-  color: #40594b;
+  color: var(--quiet);
   font-size: 14px;
 }
 
@@ -599,7 +626,7 @@ body:not(.noting) #fill-notes,
   min-height: 28px;
   padding: 0 8px;
   background: transparent;
-  color: #40594b;
+  color: var(--quiet);
 }
 
 .quiet {
@@ -680,7 +707,7 @@ body:not(.noting) #fill-notes,
   }
 
   button:hover:not(:disabled, [aria-pressed="true"], #hint-next) {
-    background: #eaf4ed;
+    background: var(--hover);
   }
 }
 

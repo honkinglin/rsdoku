@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dark colors in the browser when the system uses them.
+
 ## 0.3.0
 
 - A fourth difficulty, expert, which takes a skyscraper, an XY-wing or a swordfish.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - A fourth difficulty, expert, which takes a skyscraper, an XY-wing or a swordfish.
   Hints and the guide explain all three. Seeds give the same easy, normal and

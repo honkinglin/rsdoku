@@ -4,7 +4,7 @@
 
 用 Rust 写的数独，可以在浏览器（通过 WebAssembly）和终端里玩，提示会讲清楚每一步的理由。
 
-**[在线试玩](https://honkinglin.github.io/rsdoku/)** 或 **[下载终端版](https://github.com/honkinglin/rsdoku/releases/latest)**
+**[在线试玩](https://rsdoku.vercel.app/)** 或 **[下载终端版](https://github.com/honkinglin/rsdoku/releases/latest)**
 
 <p>
   <img src="docs/hint.png" width="68%" alt="提示讲解 X-Wing，并在棋盘上标出来">

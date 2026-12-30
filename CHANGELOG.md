@@ -8,7 +8,9 @@
 - Lessons to work through instead of a single guide. All but one have practice,
   with as many questions as you like, and hints link to the lesson on their
   technique.
-- The website can be deployed to Vercel, where it counts visits without cookies.
+- The website is now at <https://rsdoku.vercel.app>, where it counts visits
+  without cookies. Links shared from the terminal lead there. The old address
+  still works, but games and statistics do not move between the two.
 - Dark colors in the browser. They follow the system unless you choose.
 
 ## 0.3.0

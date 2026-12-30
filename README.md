@@ -5,7 +5,7 @@
 Sudoku in Rust, for the browser (through WebAssembly) and the terminal, with
 hints that explain their reasoning.
 
-**[Play it online](https://honkinglin.github.io/rsdoku/)** or
+**[Play it online](https://rsdoku.vercel.app/)** or
 **[download the terminal version](https://github.com/honkinglin/rsdoku/releases/latest)**
 
 <p>

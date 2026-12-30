@@ -13,4 +13,4 @@ macOS and Windows may refuse to open them at first. On macOS, run
 `xattr -d com.apple.quarantine rsdoku` in the unpacked folder. On Windows,
 choose "More info", then "Run anyway".
 
-Or [play in the browser](https://honkinglin.github.io/rsdoku/).
+Or [play in the browser](https://rsdoku.vercel.app/).

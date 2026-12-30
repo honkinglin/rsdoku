@@ -4,7 +4,7 @@ use chrono::{Datelike, Local, NaiveDate};
 use rsdoku_core::{Difficulty, Game, Puzzle};
 
 /// Where the web version is. Its links hold the clues after `#puzzle=`.
-const LINK: &str = "https://honkinglin.github.io/rsdoku/#puzzle=";
+const LINK: &str = "https://rsdoku.vercel.app/#puzzle=";
 
 pub fn random(difficulty: Difficulty) -> Result<Game, getrandom::Error> {
     let puzzle = Puzzle::generate(getrandom::u64()?, difficulty);

@@ -28,6 +28,7 @@ const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
 const LEARNED_KEY = "rsdoku.learned";
 const SOLVER_KEY = "rsdoku.solver";
+const SOLVER_STEP_KEY = "rsdoku.solver-step";
 
 /** Returns false if the browser refuses to store data. */
 export function store(session: Session): boolean {
@@ -56,10 +57,32 @@ export function storeTime(session: Session) {
   }
 }
 
+/** What is stored for a slot, or null. */
+export function storedText(slot: Slot): string | null {
+  try {
+    return localStorage.getItem(KEYS[slot]);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a change to what is stored under a name is about a slot. */
+export function isKeyOf(slot: Slot, key: string | null): boolean {
+  return key === KEYS[slot];
+}
+
 export function restore(slot: Slot): Session | "none" | "unreadable" {
   try {
-    const text = localStorage.getItem(KEYS[slot]);
-    if (text === null) return "none";
+    return readSession(slot, localStorage.getItem(KEYS[slot]));
+  } catch {
+    return "unreadable";
+  }
+}
+
+/** Reads what `store` wrote. */
+export function readSession(slot: Slot, text: unknown): Session | "none" | "unreadable" {
+  if (typeof text !== "string") return "none";
+  try {
     const { game: savedGame, date, seconds, hinted, counted } = JSON.parse(text);
     if (slot !== "free" && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
@@ -67,7 +90,7 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
     return {
       slot,
       game,
-      date,
+      date: slot === "free" ? undefined : date,
       seconds: Number.isFinite(seconds) && seconds >= 0 ? seconds : untouched ? 0 : undefined,
       hinted: hinted === true,
       counted: counted === true,
@@ -75,6 +98,11 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
   } catch {
     return "unreadable";
   }
+}
+
+/** Whether there is progress that would be a pity to lose. */
+export function isUnfinished({ game }: Session): boolean {
+  return (game.canUndo() || game.canRedo()) && !game.isSolved();
 }
 
 /** The slot played most recently. */
@@ -135,5 +163,44 @@ export function storeTypedPuzzle(puzzle: string) {
     localStorage.setItem(SOLVER_KEY, puzzle);
   } catch {
     // It still works until the page is closed.
+  }
+}
+
+/** How far the explanation of a puzzle in the solver has come. */
+export interface SolverStep {
+  puzzle: string;
+  /** How many digits were filled in. */
+  filled: number;
+  /** Which of the steps to the next digit is showing. */
+  index: number;
+}
+
+export function solverStep(): SolverStep | null {
+  try {
+    const { puzzle, filled, index } = JSON.parse(localStorage.getItem(SOLVER_STEP_KEY) ?? "{}");
+    const isValid = typeof puzzle === "string" && filled >= 0 && index >= 0;
+    return isValid ? { puzzle, filled, index } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeSolverStep(step: SolverStep | null) {
+  try {
+    if (step) localStorage.setItem(SOLVER_STEP_KEY, JSON.stringify(step));
+    else localStorage.removeItem(SOLVER_STEP_KEY);
+  } catch {
+    // The explanation starts over next time.
+  }
+}
+
+/** Asks the browser not to throw the data away when space runs out. */
+export async function keepStorage() {
+  // Firefox would interrupt the player with a question.
+  if (!navigator.storage?.persist || navigator.userAgent.includes("Firefox")) return;
+  try {
+    if (!(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    // It is only a wish.
   }
 }

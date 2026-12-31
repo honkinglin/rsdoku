@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addWin, currentStreak, formatTime, noStats, parseStats } from "../src/stats.ts";
+import { addWin, currentStreak, formatTime, mergeStats, noStats, parseStats } from "../src/stats.ts";
 
 const daily = (date) => ({ category: "daily", seconds: 60, hinted: false, date });
 
@@ -70,4 +70,25 @@ test("statistics from before days were kept", () => {
   assert.deepEqual(read({ streak, days: ["2028-03-01", "x", 5, "2028-02-30", "2028-03-01"] }), ["2028-03-01"]);
   assert.deepEqual(read({ streak, days: "x" }), []);
   assert.ok(read({ streak: { ...streak, length: 2 ** 50 } }).length < 5000);
+});
+
+test("a backup never takes anything away", () => {
+  const here = noStats();
+  for (const date of ["2028-03-01", "2028-03-02"]) addWin(here, daily(date));
+  addWin(here, { category: "easy", seconds: 100, hinted: false });
+  const backup = noStats();
+  for (const date of ["2028-01-01", "2028-01-02", "2028-01-03"]) addWin(backup, daily(date));
+  addWin(backup, { category: "easy", seconds: 80, hinted: false });
+  addWin(backup, { category: "hard", hinted: true });
+
+  const merged = mergeStats(here, backup);
+  assert.deepEqual(merged, mergeStats(backup, here));
+  assert.deepEqual(merged.tallies.easy, { solved: 1, best: 80 });
+  assert.deepEqual(merged.tallies.hard, { solved: 1 });
+  assert.equal(merged.tallies.daily.solved, 5);
+  assert.equal(merged.days.length, 5);
+  assert.deepEqual(merged.streak, { last: "2028-03-02", length: 2, longest: 3 });
+  // Restoring twice changes nothing more.
+  assert.deepEqual(mergeStats(merged, backup), merged);
+  assert.deepEqual(mergeStats(noStats(), backup), backup);
 });

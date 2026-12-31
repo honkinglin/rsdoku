@@ -100,6 +100,29 @@ export function addWin(stats: Stats, { category, seconds, hinted, date, late }: 
   return before !== undefined;
 }
 
+/** Combines statistics from two devices, or from one at two times. What they
+    share cannot be told apart, so the better of each counts, not the sum. */
+export function mergeStats(one: Stats, other: Stats): Stats {
+  const merged = noStats();
+  merged.days = [...new Set([...one.days, ...other.days])].sort();
+  for (const category of Object.keys(merged.tallies) as Category[]) {
+    const [a, b] = [one.tallies[category], other.tallies[category]];
+    const best = Math.min(a.best ?? Infinity, b.best ?? Infinity);
+    merged.tallies[category] = {
+      solved: Math.max(a.solved, b.solved, category === "daily" ? merged.days.length : 0),
+      ...(best < Infinity && { best }),
+    };
+  }
+  const [first, second] = [one.streak, other.streak];
+  const isFirstLater =
+    first.last === second.last ? first.length >= second.length : first.last > second.last;
+  merged.streak = {
+    ...(isFirstLater ? first : second),
+    longest: Math.max(first.longest, second.longest),
+  };
+  return merged;
+}
+
 /** The streak that solving today's puzzle would continue or has continued. */
 export function currentStreak({ streak }: Stats, today: string): number {
   return streak.last === today || addDays(streak.last, 1) === today ? streak.length : 0;

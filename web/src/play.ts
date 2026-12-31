@@ -17,10 +17,14 @@ import { lessonFor } from "./lesson-names";
 import { CATEGORIES, LEVELS } from "./levels";
 import { lessonUrl, localizeLinks } from "./links";
 import { pop, shake, sweep } from "./motion";
+import { type Settings, readSettings, storeSettings } from "./settings";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { addWin, currentStreak, formatTime } from "./stats";
 import {
   type Session,
+  isKeyOf,
+  isUnfinished,
+  keepStorage,
   lastSlot,
   readStats,
   restore,
@@ -46,8 +50,13 @@ const hintNext = element<HTMLButtonElement>("hint-next");
 const levels = element("levels");
 const winDialog = element<HTMLDialogElement>("win-dialog");
 const replaceDialog = element<HTMLDialogElement>("replace-dialog");
+const settingsDialog = element<HTMLDialogElement>("settings-dialog");
+
+const settings = readSettings();
 
 let session: Session;
+/** Whether the browser took the last move. */
+let isStored = true;
 let difficulty: Difficulty;
 /** What to do once the player agrees to give up the current game. */
 let replaceGame: (() => void) | null = null;
@@ -59,15 +68,17 @@ let notesMode = false;
 let hint: { steps: HintStep[]; index: number } | null = null;
 /** The digits on display. */
 let shown: ArrayLike<number> = [];
-/** Wrong digits pointed out when a hint was asked for. */
+/** Wrong digits to point out, when a hint was asked for or always. */
 let mistakes = new Set<number>();
+/** With digits first, the one that goes into the next cells. */
+let chosenDigit: number | null = null;
 
 const cells = buildBoard();
 const digitKeys = buildKeypad();
 
 function buildBoard(): HTMLElement[] {
   const cells = buildGrid(board);
-  makeInteractive(board, cells, select);
+  makeInteractive(board, cells, pressCell);
   return cells;
 }
 
@@ -76,10 +87,30 @@ function buildKeypad(): HTMLButtonElement[] {
     const key = document.createElement("button");
     key.type = "button";
     key.append(String(digit), document.createElement("small"));
-    key.addEventListener("click", () => enter(digit));
+    key.addEventListener("click", () => pressKey(digit));
     keypad.append(key);
     return key;
   });
+}
+
+function pressKey(digit: number) {
+  if (!settings.digitFirst) {
+    enter(digit);
+    return;
+  }
+  chosenDigit = chosenDigit === digit ? null : digit;
+  status.textContent = "";
+  render();
+}
+
+function pressCell(index: number) {
+  const isExplaining = hint !== null;
+  select(index);
+  const { game } = session;
+  if (chosenDigit === null || isExplaining || game.isGiven(index)) return;
+  // The same digit again takes it back.
+  if (!notesMode && shown[index] === chosenDigit) erase();
+  else enter(chosenDigit);
 }
 
 function select(index: number) {
@@ -106,6 +137,7 @@ function finishMove(result: MoveResult) {
   } else if (result === MoveResult.FilledCell) {
     status.textContent = pick("先擦除这个数字，再记笔记", "Erase the digit before adding notes");
   } else {
+    void keepStorage();
     const before = shown;
     const win = countWin();
     gameChanged(win?.news);
@@ -117,7 +149,8 @@ function finishMove(result: MoveResult) {
 function animateMove(before: ArrayLike<number>, win: Win | null) {
   const digits = shown;
   if (digits[selected] === before[selected] || !digits[selected]) return;
-  pop(cells[selected]);
+  if (mistakes.has(selected)) shake(cells[selected]);
+  else pop(cells[selected]);
   const all = cells.map((_, index) => index);
   if (session.game.isSolved()) {
     const time = sweep(cells, all, selected);
@@ -222,6 +255,7 @@ function open(next: Session, message = "") {
   difficulty = next.game.difficulty();
   selected = CENTER;
   notesMode = false;
+  chosenDigit = null;
   gameChanged();
   if (message) status.textContent = message;
 }
@@ -291,11 +325,6 @@ function openToday() {
 function pickDay(date: string) {
   if (date === today()) openToday();
   else location.hash = `#daily/${date}`;
-}
-
-/** Whether there is progress that a new game would throw away. */
-function isUnfinished({ game }: Session): boolean {
-  return (game.canUndo() || game.canRedo()) && !game.isSolved();
 }
 
 /** Opens the puzzle in the address bar, asking first if it would replace an
@@ -443,6 +472,7 @@ function tick() {
 
 function renderClock() {
   const { seconds } = session;
+  clock.hidden = !settings.clock;
   clock.textContent = seconds === undefined ? "" : formatTime(seconds);
 }
 
@@ -457,10 +487,10 @@ function describeWin(news: string): string {
 function gameChanged(news = "") {
   const { game } = session;
   hint = null;
-  mistakes = new Set();
-  const saved = store(session);
+  findMistakes();
+  isStored = store(session);
   if (game.isSolved()) status.textContent = describeWin(news);
-  else if (!saved) status.textContent = pick(
+  else if (!isStored) status.textContent = pick(
       "浏览器不允许保存，刷新后进度会丢失",
       "This browser blocks saving. Reloading will lose your progress.",
     );
@@ -476,7 +506,9 @@ function render() {
   const conflicts = new Set(game.conflicts());
   const step = hint?.steps[hint.index];
   const solved = game.isSolved();
-  const current = digits[selected];
+  // All nine are there, so the next cell takes another digit.
+  if (digits.filter((digit) => digit === chosenDigit).length >= 9) chosenDigit = null;
+  const current = chosenDigit ?? digits[selected];
   const near = Array.from({ length: 27 }, (_, unit) => unit).filter((unit) =>
     unitContains(unit, selected),
   );
@@ -490,7 +522,7 @@ function render() {
 
     cell.classList.toggle("given", given);
     cell.classList.toggle("same", !step && !solved && digit !== 0 && digit === current);
-    cell.classList.toggle("peer", !step && !solved && near.some((unit) => unitContains(unit, index)));
+    cell.classList.toggle("peer", !step && !solved && chosenDigit === null && near.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("conflict", wrong);
     cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("pattern", !!step && step.cells.includes(index));
@@ -507,6 +539,8 @@ function render() {
     const used = digits.filter((digit) => digit === i + 1).length;
     const left = Math.max(0, 9 - used);
     key.classList.toggle("done", left === 0);
+    if (settings.digitFirst) key.setAttribute("aria-pressed", String(chosenDigit === i + 1));
+    else key.removeAttribute("aria-pressed");
     key.setAttribute("aria-label", pick(`${i + 1}，还剩 ${left} 个`, `${i + 1}, ${left} left`));
     const count = key.querySelector("small");
     if (count) count.textContent = String(left);
@@ -609,12 +643,60 @@ function onKeyDown(event: KeyboardEvent) {
   event.preventDefault();
 }
 
+/** Takes over what another tab did to the game that is open here. */
+function syncGame() {
+  // What is stored is older than what is on the board.
+  if (!isStored) return;
+  const saved = restore(session.slot);
+  if (typeof saved !== "object") return;
+  if (saved.game.save() === session.game.save()) {
+    session.seconds = saved.seconds;
+    session.hinted ||= saved.hinted;
+    session.counted ||= saved.counted;
+    saved.game.free();
+    return;
+  }
+  session.game.free();
+  session = saved;
+  difficulty = saved.game.difficulty();
+  hint = null;
+  chosenDigit = null;
+  replaceGame = null;
+  replaceDialog.close();
+  winDialog.close();
+  findMistakes();
+  status.textContent = saved.game.isSolved() ? describeWin("") : "";
+  if (saved.slot === "past") history.replaceState(null, "", `#daily/${saved.date}`);
+  render();
+}
+
+function findMistakes() {
+  mistakes = new Set(settings.mistakes ? session.game.mistakes() : []);
+}
+
+function startSettings() {
+  element("settings").addEventListener("click", () => settingsDialog.showModal());
+  for (const box of settingsDialog.querySelectorAll<HTMLInputElement>("input")) {
+    const name = box.name as keyof Settings;
+    box.checked = settings[name];
+    box.addEventListener("change", () => {
+      settings[name] = box.checked;
+      storeSettings(settings);
+      if (!settings.digitFirst) chosenDigit = null;
+      findMistakes();
+      render();
+    });
+  }
+}
+
 /** Sets the text that is not in the page in both languages. */
 export function applyLanguage() {
   document.title = pick("数独在线玩，带教程和提示 | rsdoku", "Play Sudoku, with lessons and hints | rsdoku");
   board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
   keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
+  element("settings").setAttribute("aria-label", pick("游戏设置", "Game settings"));
+  element("settings").title = pick("游戏设置", "Game settings");
   localizeLinks();
   if (session) gameChanged();
 }
@@ -638,6 +720,7 @@ export async function start() {
   element("today").addEventListener("click", openToday);
   element("calendar").addEventListener("click", () => openCalendar(session.date));
   startCalendar(pickDay);
+  startSettings();
   for (const button of levels.querySelectorAll("button")) {
     button.addEventListener("click", () => startLevel(Number(button.value)));
   }
@@ -646,9 +729,17 @@ export async function start() {
   window.addEventListener("hashchange", route);
   setInterval(tick, 500);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) lastTick = performance.now();
     // The time away does not count.
-    else storeTime(session);
+    if (document.hidden) {
+      storeTime(session);
+      return;
+    }
+    lastTick = performance.now();
+    // Tabs that were asleep are not told about changes.
+    syncGame();
+  });
+  window.addEventListener("storage", ({ key }) => {
+    if (isKeyOf(session.slot, key)) syncGame();
   });
   window.addEventListener("pagehide", () => storeTime(session));
 }

@@ -18,6 +18,12 @@
   do. Wrong addresses lead to a page that helps you on.
 - A calendar of daily puzzles on the website. It marks the days you solved and
   opens earlier ones, which do not count towards days in a row.
+- Back up games, statistics and settings to a file on the website, and restore
+  them in another browser. Restoring combines statistics and never lowers them.
+- A game open in two tabs stays the same in both, the solver remembers its step,
+  and browsers are asked not to clear what is saved.
+- Game settings on the website: mark mistakes at once, choose the digit before
+  the cells, or hide the clock.
 - The website is now at <https://rsdoku.vercel.app>, where it counts visits
   without cookies. Links shared from the terminal lead there. The old address
   still works, but games and statistics do not move between the two.

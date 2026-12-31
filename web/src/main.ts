@@ -68,6 +68,17 @@ async function main() {
   startTheme(nameButtons);
   nameButtons();
   element("stats").addEventListener("click", showStats);
+  element("save-backup").addEventListener("click", async () => {
+    await (await import("./backup")).saveBackup();
+  });
+  const file = element<HTMLInputElement>("backup-file");
+  element("open-backup").addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const [chosen] = file.files ?? [];
+    // So that choosing the same file again counts as a change.
+    file.value = "";
+    if (chosen) await (await import("./backup")).openBackup(chosen);
+  });
   element("theme").addEventListener("click", () => {
     switchTheme();
     nameButtons();

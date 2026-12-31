@@ -507,6 +507,57 @@ s.note::after {
   font: 400 27px/1 var(--digits);
 }
 
+.info {
+  gap: 12px;
+}
+
+#left {
+  margin-left: auto;
+}
+
+/* Easy to hit, without making the line higher. */
+#settings {
+  position: relative;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+
+#settings::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+#settings-dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#settings-dialog small {
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+:root:lang(zh) #settings-dialog small[lang="zh"],
+:root:lang(en) #settings-dialog small[lang="en"] {
+  display: block;
+}
+
+#settings-dialog input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
 /* The board and the keys take their room before the script fills them in. */
 .info p:empty::before {
   content: "\200b";
@@ -533,6 +584,12 @@ s.note::after {
 
 #keypad .done small {
   visibility: hidden;
+}
+
+#keypad button[aria-pressed="true"],
+#keypad button[aria-pressed="true"] small {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* As small as the notes they write. */
@@ -1203,6 +1260,15 @@ dialog h2 {
   gap: 8px;
 }
 
+.row-of-any {
+  display: flex;
+  gap: 8px;
+}
+
+.row-of-any button {
+  flex: 1;
+}
+
 #win-dialog {
   text-align: center;
 }
@@ -1430,7 +1496,7 @@ dialog h2 {
     background: var(--hover);
   }
 
-  :is(#keypad, .answer-keys) button:hover:not(:disabled) {
+  :is(#keypad, .answer-keys) button:hover:not(:disabled, [aria-pressed="true"]) {
     background: var(--selected);
   }
 

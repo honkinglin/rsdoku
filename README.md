@@ -40,6 +40,10 @@ hints that explain their reasoning.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+- **Backups.** Games are saved as you play, only in your browser. Take them to
+  another one with a backup file, without an account.
+- **Your way to play.** In the browser, you can have mistakes marked at once,
+  choose the digit before the cells, or hide the clock.
 - **English and Chinese**, following the language of your system.
 
 ## In the terminal

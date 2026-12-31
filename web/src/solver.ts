@@ -7,7 +7,7 @@ import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
 import { lessonUrl, siteUrl } from "./links";
 import { easiestCell, findRepeats, readPuzzle } from "./puzzle-text";
-import { storeTypedPuzzle, typedPuzzle } from "./storage";
+import { solverStep, storeSolverStep, storeTypedPuzzle, typedPuzzle } from "./storage";
 
 const EMPTY = "0".repeat(81);
 /** No puzzle with fewer clues has just one solution. */
@@ -28,15 +28,17 @@ let typed = EMPTY;
 /** What was there before it was cleared. */
 let cleared = "";
 let selected = 0;
-/** Present once the puzzle is being explained. */
-let solving: {
+interface Solving {
   game: Game;
   steps: HintStep[];
   /** Which of the steps is showing. */
   index: number;
   solution: Uint8Array;
   showsAnswer: boolean;
-} | null = null;
+}
+
+/** Present once the puzzle is being explained. */
+let solving: Solving | null = null;
 
 const cells = buildGrid(board);
 
@@ -69,7 +71,7 @@ export async function start() {
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("paste", onPaste);
   typed = readPuzzle(typedPuzzle()) ?? EMPTY;
-  render();
+  if (!resume()) render();
 }
 
 function select(index: number) {
@@ -137,21 +139,55 @@ function solve() {
 }
 
 function begin() {
-  const game = Game.fromPuzzle(typed);
-  solving = {
-    game,
-    steps: game.hint(),
-    index: 0,
-    solution: game.solution(),
-    showsAnswer: false,
-  };
+  solving = prepare(typed);
+  storeStep();
   render();
   next.focus({ preventScroll: true });
+}
+
+function prepare(puzzle: string): Solving {
+  const game = Game.fromPuzzle(puzzle);
+  return { game, steps: game.hint(), index: 0, solution: game.solution(), showsAnswer: false };
+}
+
+/** Fills in the digit that the steps lead to. */
+function fillIn(solving: Solving) {
+  const { game, steps, solution } = solving;
+  const cell = steps.at(-1)?.cells[0] ?? easiestCell(game.digits());
+  game.place(cell, solution[cell] ?? 0);
+  solving.steps = game.hint();
+  solving.index = 0;
+}
+
+/** Goes on with the explanation from the last visit, if there is one. */
+function resume(): boolean {
+  const step = solverStep();
+  if (step?.puzzle !== typed || Game.countSolutions(typed) !== 1) return false;
+  solving = prepare(typed);
+  for (let count = 0; count < step.filled && !solving.game.isSolved(); count++) fillIn(solving);
+  solving.index = Math.min(step.index, Math.max(0, solving.steps.length - 1));
+  render();
+  return true;
+}
+
+/** Remembers where the explanation is. */
+function storeStep() {
+  if (!solving) {
+    storeSolverStep(null);
+    return;
+  }
+  const count = (digits: Iterable<unknown>) => [...digits].filter((digit) => Number(digit)).length;
+  storeSolverStep({
+    puzzle: typed,
+    filled: count(solving.game.digits()) - count(typed),
+    index: solving.index,
+  });
 }
 
 function edit() {
   solving?.game.free();
   solving = null;
+  storeStep();
   status.textContent = "";
   select(selected);
 }
@@ -165,15 +201,10 @@ function toggleAnswer() {
 /** Shows the next step, or fills in the digit after the last one. */
 function goOn() {
   if (!solving || solving.showsAnswer || solving.game.isSolved()) return;
-  const { game, steps, index, solution } = solving;
-  if (index < steps.length - 1) {
-    solving.index += 1;
-  } else {
-    const cell = steps[index]?.cells[0] ?? easiestCell(game.digits());
-    game.place(cell, solution[cell] ?? 0);
-    solving.steps = game.hint();
-    solving.index = 0;
-  }
+  const { game, steps, index } = solving;
+  if (index < steps.length - 1) solving.index += 1;
+  else fillIn(solving);
+  storeStep();
   render();
   if (game.isSolved()) back.focus({ preventScroll: true });
 }
@@ -186,6 +217,7 @@ function goBack() {
     solving.steps = solving.game.hint();
     solving.index = Math.max(0, solving.steps.length - 1);
   }
+  storeStep();
   render();
 }
 

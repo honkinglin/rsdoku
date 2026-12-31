@@ -78,6 +78,7 @@
           <div class="info">
             <p id="clock" role="timer"></p>
             <p id="left"></p>
+            <button id="settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button>
           </div>
           <div class="tools">
             <button id="undo" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg><span lang="zh">撤销</span><span lang="en">Undo</span></button>
@@ -144,14 +145,56 @@
         </table>
         <p id="streak"></p>
         <p class="small">
-          <span lang="zh">最佳用时只算没用提示的局。战绩只保存在这个浏览器里。</span
-          ><span lang="en">Best times are without hints. Statistics stay in this browser.</span>
+          <span lang="zh">最佳用时只算没用提示的局。</span
+          ><span lang="en">Best times are without hints.</span>
         </p>
+        <p class="small">
+          <span lang="zh">进度和战绩会自动保存，但只在这个浏览器里。换设备或清理浏览器之前，先备份到文件。</span
+          ><span lang="en">Games and statistics are saved as you play, but only in this browser. Back them up to a file before you change devices or clear your browser.</span>
+        </p>
+        <div class="row-of-two">
+          <button id="save-backup" type="button"><span lang="zh">备份</span><span lang="en">Back up</span></button>
+          <button id="open-backup" type="button"><span lang="zh">恢复</span><span lang="en">Restore</span></button>
+        </div>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden />
         <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
       </form>
     </dialog>
 
+    <dialog id="restore-dialog" aria-labelledby="restore-title">
+      <form method="dialog">
+        <h2 id="restore-title"><span lang="zh">恢复备份</span><span lang="en">Restore a backup</span></h2>
+        <p id="restore-text"></p>
+        <div class="row-of-any">
+          <button id="restore-no" value=""></button>
+          <button id="restore-yes" value="yes" class="primary"><span lang="zh">恢复</span><span lang="en">Restore</span></button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- play -->
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title"><span lang="zh">游戏设置</span><span lang="en">Game settings</span></h2>
+        <label>
+          <span><span lang="zh">填错立即标红</span><span lang="en">Mark mistakes at once</span>
+            <small lang="zh">关闭时，点“提示”才检查</small><small lang="en">Otherwise, only when you ask for a hint</small></span>
+          <input type="checkbox" name="mistakes" />
+        </label>
+        <label>
+          <span><span lang="zh">先选数字，再点格子</span><span lang="en">Digit first, then cells</span>
+            <small lang="zh">同一个数字可以连续填，再点一次取消</small><small lang="en">Fill in the same digit again and again. Tap it once more to take it back</small></span>
+          <input type="checkbox" name="digitFirst" />
+        </label>
+        <label>
+          <span><span lang="zh">显示计时</span><span lang="en">Show the clock</span>
+            <small lang="zh">隐藏后仍会记录用时</small><small lang="en">Your time still counts when it is hidden</small></span>
+          <input type="checkbox" name="clock" />
+        </label>
+        <button class="primary"><span lang="zh">完成</span><span lang="en">Done</span></button>
+      </form>
+    </dialog>
+
     <dialog id="calendar-dialog" aria-labelledby="month">
       <form method="dialog">
         <div class="month-head">

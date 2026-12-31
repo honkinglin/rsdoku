@@ -13,8 +13,8 @@ const SITE = "https://rsdoku.vercel.app/";
 const addressOf = (file) => new URL(file.replace(/index\.html$/, ""), SITE).href;
 const addresses = new Set(pages.map(({ file }) => addressOf(file)));
 
-test("there is a home page, and the lessons and the solver in both languages", () => {
-  assert.equal(pages.length, 1 + 2 * (LESSONS.length + 2));
+test("there is a home page, and the lessons, the solver and the print page in both languages", () => {
+  assert.equal(pages.length, 1 + 2 * (LESSONS.length + 3));
   assert.equal(addresses.size, pages.length);
 });
 

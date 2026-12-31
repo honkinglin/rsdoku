@@ -181,7 +181,7 @@ button.primary {
 #site-nav {
   display: grid;
   order: 1;
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns: repeat(5, auto);
   width: 100%;
 }
 
@@ -691,6 +691,185 @@ a.button {
   padding-left: 1.4em;
 }
 
+/* Puzzles on paper, in ink whatever the theme. Lengths are shares of the width
+   of the sheet, so that the preview looks like the print. */
+#print-page {
+  display: grid;
+  gap: 24px;
+  padding-top: 12px;
+}
+
+.print-setup {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+}
+
+.print-setup h1 {
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+select {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+
+.sheet {
+  --surface: #ffffff;
+  --text: #000000;
+  --quiet: #444444;
+  --bold: #000000;
+  --thin: #8a8a8a;
+  aspect-ratio: 210 / 288;
+  padding: 5.700%;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.paper {
+  container-type: inline-size;
+}
+
+.paper header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 2cqw;
+  color: var(--quiet);
+  font-size: 2.2cqw;
+}
+
+.paper h2 {
+  color: var(--text);
+  font-size: 3.4cqw;
+}
+
+.paper figcaption {
+  margin-bottom: 0.6cqw;
+  font-size: 2.2cqw;
+  line-height: 1.35;
+}
+
+.puzzles {
+  --size: 91cqw;
+  --columns: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--size));
+  justify-content: space-around;
+  gap: 2.5cqw 0;
+}
+
+[data-size="2"] .puzzles {
+  --size: 58cqw;
+}
+
+[data-size="4"] .puzzles {
+  --size: 47cqw;
+  --columns: 2;
+  justify-content: space-between;
+}
+
+[data-size="6"] .puzzles {
+  --size: 35cqw;
+  --columns: 2;
+}
+
+[data-size="12"] .puzzles {
+  --size: 25cqw;
+  --columns: 3;
+  justify-content: space-between;
+}
+
+/* The lines get thinner along with the preview. */
+.sheet .paper .grid {
+  max-width: none;
+  border-width: max(1px, 0.25cqw);
+  border-radius: 0;
+}
+
+.paper .cell {
+  color: var(--quiet);
+}
+
+.paper .given {
+  color: #000000;
+}
+
+@media print {
+  @page {
+    size: portrait;
+    margin: 12mm;
+  }
+
+  :root,
+  body {
+    background: none !important;
+  }
+
+  body:has(#sheets) :is(.site, .print-setup, .about) {
+    display: none;
+  }
+
+  main:has(#sheets),
+  #print-page {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+
+  #sheets {
+    display: block;
+  }
+
+  .sheet {
+    aspect-ratio: auto;
+    width: 186mm;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    break-inside: avoid;
+  }
+
+  .sheet + .sheet {
+    break-before: page;
+  }
+}
+
 /* The lessons. */
 #learn-page {
   padding-top: 12px;
@@ -949,6 +1128,18 @@ dialog h2 {
 
   main {
     padding-inline: 24px;
+  }
+}
+
+/* Just enough for all of them. */
+@media (min-width: 600px) and (max-width: 719px) {
+  .bar {
+    gap: 14px;
+    padding-inline: var(--gap);
+  }
+
+  #site-nav {
+    gap: 14px;
   }
 }
 

@@ -17,7 +17,7 @@ interface Page {
   /** Its address below that of the language, such as "learn/x-wing/". */
   name: string;
   /** Which link at the top leads to it. */
-  section: "learn" | "solver";
+  section: "learn" | "solver" | "print";
   title: Bilingual;
   description: Bilingual;
   /** A class for the body. */
@@ -50,8 +50,19 @@ const SOLVER: Omit<Page, "language"> = {
   render: renderSolver,
 };
 
+const PRINT: Omit<Page, "language"> = {
+  name: "print/",
+  section: "print",
+  title: ["可打印的数独题，附答案", "Printable Sudoku puzzles with answers"],
+  description: [
+    "免费打印数独。选好难度、每页题数和页数，马上生成新题，答案单独成页，适合 A4 和 Letter 纸。",
+    "Free Sudoku puzzles to print. Choose the level and how many go on a page, and get new ones with answers on a separate page, for A4 or Letter paper.",
+  ],
+  render: renderPrint,
+};
+
 const PAGES: Page[] = LANGUAGES.flatMap((language) =>
-  [CONTENTS, ...LESSONS.map(describeLesson), SOLVER].map((page) => ({ ...page, language })),
+  [CONTENTS, ...LESSONS.map(describeLesson), SOLVER, PRINT].map((page) => ({ ...page, language })),
 );
 
 /** The address of a page, such as "en/learn/x-wing/". */
@@ -269,6 +280,41 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
         <p>${pick(["总是先用最简单的办法。遇到更难的题，它也能给出答案，只是有些步骤讲不了。", "It always uses the easiest one that works. For harder puzzles it still finds the answer, but cannot explain every step."])}</p>
         <ul>${techniques.join("")}</ul>
       </section>
+`;
+}
+
+function renderPrint(pick: Pick, link: (name: string) => string): string {
+  const levels: Bilingual[] = [["简单", "Easy"], ["普通", "Normal"], ["困难", "Hard"], ["专家", "Expert"]];
+  const options = (values: number[], chosen: number) =>
+    values.map((value) => `<option${value === chosen ? " selected" : ""}>${value}</option>`).join("");
+  return `      <div id="print-page">
+        <div class="print-setup">
+          <h1>${pick(["打印数独", "Print Sudoku puzzles"])}</h1>
+          <div id="levels" role="group">
+            ${levels.map((level, value) => `<button type="button" value="${value}">${pick(level)}</button>`).join("\n            ")}
+          </div>
+          <div class="choices">
+            <label>${pick(["每页题数", "Puzzles on a page"])} <select id="per-page">${options([1, 2, 4, 6], 4)}</select></label>
+            <label>${pick(["页数", "Pages of puzzles"])} <select id="page-count">${options([1, 2, 3, 4, 5], 1)}</select></label>
+            <label><input id="with-answers" type="checkbox" checked /> ${pick(["附上答案", "Add the answers"])}</label>
+          </div>
+          <div class="more">
+            <button id="print" type="button" class="primary">${pick(["打印", "Print"])}</button>
+            <button id="renew" type="button">${pick(["换一批题", "New puzzles"])}</button>
+          </div>
+          <p id="status" role="status"></p>
+        </div>
+        <div id="sheets"></div>
+        <section class="about">
+          <h2>${pick(["小提示", "Good to know"])}</h2>
+          <ul>
+            <li>${pick(["每次打开都是新题，每道题只有一个解，靠推理就能做完。", "The puzzles are new each time. Each has one solution, which logic alone can reach."])}</li>
+            <li>${pick(["想存成 PDF，在打印窗口里选“存储为 PDF”。", "To keep them as a PDF, choose “Save as PDF” when printing."])}</li>
+            <li>${pick(["答案在最后，单独成页，发题时可以先收起来。", "The answers come last, on pages of their own, so you can keep them back."])}</li>
+            <li>${pick(["做题卡住了？", "Stuck on one?"])} <a href="${link("solver/")}">${pick(["把题目输入解题器，看每一步怎么解", "Type it into the solver to see each step"])}</a></li>
+          </ul>
+        </section>
+      </div>
 `;
 }
 

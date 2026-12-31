@@ -12,6 +12,8 @@
   find and for sharing with a preview. Old links to lessons lead there.
 - A solver on the website. Type in or paste a puzzle from elsewhere to see each
   step explained, or just the answer. It says so if the puzzle has a mistake.
+- Puzzles to print from the website, one to six on a page, with the answers on
+  pages of their own.
 - The website is now at <https://rsdoku.vercel.app>, where it counts visits
   without cookies. Links shared from the terminal lead there. The old address
   still works, but games and statistics do not move between the two.

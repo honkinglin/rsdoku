@@ -566,8 +566,10 @@ export function applyLanguage() {
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a.to-lessons")) {
     link.href = lessonUrl();
   }
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("a.to-solver")) {
-    link.href = siteUrl(`${pick("zh", "en")}/solver/`);
+  for (const name of ["solver", "print"]) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(`a.to-${name}`)) {
+      link.href = siteUrl(`${pick("zh", "en")}/${name}/`);
+    }
   }
   if (session) gameChanged();
 }

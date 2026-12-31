@@ -22,6 +22,8 @@ hints that explain their reasoning.
   browser, each technique has a worked example and practice that never runs out.
 - **A solver that explains.** Stuck on a puzzle from a newspaper or an app? Type
   it into the [solver](https://rsdoku.vercel.app/en/solver/) and follow each step.
+- **Puzzles on paper.** [Print](https://rsdoku.vercel.app/en/print/) as many as
+  you like at any level, with or without answers.
 - **No guessing.** Every puzzle has one solution that logic alone can reach, and
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links.** Everyone gets the same puzzle each day, in the

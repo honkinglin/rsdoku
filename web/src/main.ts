@@ -58,6 +58,7 @@ function nameButtons() {
 function openPage() {
   if (document.querySelector("#lesson")) return import("./learn");
   if (document.querySelector("#solving")) return import("./solver");
+  if (document.querySelector("#sheets")) return import("./print");
   return import("./play");
 }
 

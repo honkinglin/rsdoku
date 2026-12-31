@@ -507,6 +507,19 @@ s.note::after {
   font: 400 27px/1 var(--digits);
 }
 
+/* The board and the keys take their room before the script fills them in. */
+.info p:empty::before {
+  content: "\200b";
+}
+
+#keypad:empty {
+  min-height: var(--keypad, 54px);
+}
+
+#typing #keypad:empty {
+  min-height: var(--keypad, 48px);
+}
+
 /* How many are left to place. */
 #keypad small {
   color: var(--quiet);
@@ -715,10 +728,11 @@ a.button {
   line-height: 1.3;
 }
 
+/* The columns do not depend on the font, which can arrive late. */
 .choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 24px;
 }
 
 .choices label {
@@ -1203,8 +1217,13 @@ dialog h2 {
   }
 
   #keypad {
+    --keypad: 216px;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
+  }
+
+  #typing #keypad {
+    --keypad: 156px;
   }
 
   #keypad button {
@@ -1225,6 +1244,10 @@ dialog h2 {
   .play-page {
     --board: min(100vw - 390px, 100dvh - 84px, 620px);
     padding-top: 0;
+  }
+
+  #keypad {
+    --keypad: 150px;
   }
 
   #keypad button {

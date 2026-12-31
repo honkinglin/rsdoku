@@ -280,7 +280,7 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
           <h1>${pick(["数独解题器", "Sudoku solver"])}</h1>
           <p class="quiet">${pick(["输入题目，一步步讲怎么解", "Type in a puzzle, see each step"])}</p>
         </div>
-        <div id="board" role="grid"></div>
+        <div id="board" class="grid" role="grid"></div>
         <div class="controls">
           <div class="info"><p id="left"></p><p id="level"></p></div>
           <div id="typing">
@@ -288,7 +288,7 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
             <div class="more">
               ${button("skip", ["空格", "Empty cell"])}
               ${button("erase", ["退格", "Erase"])}
-              <button id="clear" type="button"></button>
+              ${button("clear", ["清空", "Clear"])}
             </div>
             <p id="status" role="status"></p>
             <div class="more">

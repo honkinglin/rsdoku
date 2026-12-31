@@ -23,7 +23,7 @@ import { CATEGORIES, LEVELS } from "./levels";
 import { lessonUrl, localizeLinks, siteUrl } from "./links";
 import { pop, shake, sweep } from "./motion";
 import { review } from "./review";
-import { type Settings, readSettings, storeSettings } from "./settings";
+import { SETTINGS_KEY, type Settings, readSettings, storeSettings } from "./settings";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { skillPuzzle } from "./skill";
 import { addWin, currentStreak, formatTime } from "./stats";
@@ -925,6 +925,7 @@ function syncGame() {
     session.hinted ||= saved.hinted;
     session.counted ||= saved.counted;
     session.colors = saved.colors;
+    session.at = saved.at;
     saved.game.free();
     // A hint is only in this tab, and need not go away.
     if (!hint) render();
@@ -946,6 +947,17 @@ function syncGame() {
 
 function findMistakes() {
   mistakes = new Set(settings.mistakes ? session.game.mistakes() : []);
+}
+
+/** Takes over settings that were changed elsewhere. */
+function syncSettings() {
+  Object.assign(settings, readSettings());
+  for (const box of settingsDialog.querySelectorAll<HTMLInputElement>("input")) {
+    box.checked = settings[box.name as keyof Settings];
+  }
+  if (!settings.digitFirst) chosen = null;
+  findMistakes();
+  render();
 }
 
 function startSettings() {
@@ -1020,6 +1032,7 @@ export async function start() {
   });
   window.addEventListener("storage", ({ key }) => {
     if (isKeyOf(session.slot, key)) syncGame();
+    if (key === SETTINGS_KEY) syncSettings();
   });
   window.addEventListener("pagehide", () => storeTime(session));
 }

@@ -47,8 +47,10 @@ hints that explain their reasoning.
 - **Progress and achievements.** In the browser, see whether you are getting
   faster, earn achievements, and share a result as an image that does not give
   the solution away.
-- **Backups.** Games are saved as you play, only in your browser. Take them to
-  another one with a backup file, without an account.
+- **Sync, if you like.** Games are saved as you play, in your browser. Sign in
+  with GitHub or Google to go on playing on another device, or take them there
+  with a backup file, without an account. See
+  [what is stored](https://rsdoku.vercel.app/en/privacy/).
 - **Your way to play.** In the browser, you can have mistakes marked at once,
   choose the digit before the cells, or hide the clock.
 - **English and Chinese**, following the language of your system.
@@ -158,6 +160,11 @@ new repository, first set Settings > Pages > Source to "GitHub Actions".
 It can also be hosted on [Vercel](https://vercel.com): import the repository
 there, and `vercel.json` takes care of the rest. That build counts visits with
 Vercel Web Analytics, once it is enabled for the project.
+
+Signing in only works at rsdoku.vercel.app and on localhost. For a copy of your
+own, create a [Supabase](https://supabase.com) project, run
+`supabase/schema.sql` in its SQL editor, turn on GitHub or Google sign-in, and
+change the addresses in `web/src/cloud.ts` and `web/index.html`.
 
 ## Releasing
 

@@ -34,6 +34,10 @@
 - Share an image of a result or an achievement. The puzzle is on it, but not the
   solution.
 - Color cells on the website, to keep track of longer chains of reasoning.
+- Sign in with GitHub or Google at <https://rsdoku.vercel.app> to keep games,
+  statistics, achievements and settings in sync between devices. Nobody has to:
+  without an account, everything stays in the browser as before. You can delete
+  your account and its data at any time, and a privacy page says what is stored.
 - Back up games, statistics and settings to a file on the website, and restore
   them in another browser. Restoring combines statistics and never lowers them.
 - A game open in two tabs stays the same in both, the solver remembers its step,

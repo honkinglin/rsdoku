@@ -233,6 +233,51 @@ button.primary {
   font-size: 15px;
 }
 
+/* Where nobody can sign in, and on the narrowest phones, which get there
+   through the statistics. */
+:root:not([data-login]) :is(#account, #open-account),
+:root[data-member] .for-guests,
+:root:not([data-member]) .for-members {
+  display: none !important;
+}
+
+@media (max-width: 359px) {
+  #account {
+    display: none;
+  }
+}
+
+:root[data-member] #account svg circle {
+  fill: currentcolor;
+}
+
+#account-dialog form > div {
+  display: grid;
+  gap: 10px;
+}
+
+#account-name {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+#account-status:empty {
+  display: none;
+}
+
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.quiet-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
+}
+
 #github svg {
   width: 22px;
 }
@@ -1731,7 +1776,7 @@ dialog h2 {
 }
 
 /* Just enough for all of them. */
-@media (min-width: 600px) and (max-width: 719px) {
+@media (min-width: 600px) and (max-width: 779px) {
   .bar {
     gap: 14px;
     padding-inline: var(--gap);
@@ -1739,6 +1784,17 @@ dialog h2 {
 
   #site-nav {
     gap: 14px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 659px) {
+  .bar,
+  #site-nav {
+    gap: 10px;
+  }
+
+  .site-tools > * {
+    min-width: 36px;
   }
 }
 

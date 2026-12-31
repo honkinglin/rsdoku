@@ -21,7 +21,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
+  // What is saved in the cloud is none of its business.
+  if (request.method !== "GET" || new URL(request.url).origin !== location.origin) return;
   if (request.mode === "navigate") event.respondWith(page(request));
   else event.respondWith(cached(request).then((response) => response ?? fetch(request)));
 });

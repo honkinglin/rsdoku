@@ -1,4 +1,5 @@
-// Imports nothing, so that the tests can load it without a build.
+// Works without a browser or a build, for the tests.
+import { put } from "./changes.ts";
 
 /** How the player likes the game to work. */
 export interface Settings {
@@ -10,7 +11,7 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = { mistakes: false, digitFirst: false, clock: true };
-const KEY = "rsdoku.settings";
+export const SETTINGS_KEY = "rsdoku.settings";
 
 /** Reads what `JSON.stringify` made of settings. Whatever makes no sense is
     left at its default. */
@@ -30,7 +31,7 @@ export function parseSettings(text: string | null): Settings {
 
 export function readSettings(): Settings {
   try {
-    return parseSettings(localStorage.getItem(KEY));
+    return parseSettings(localStorage.getItem(SETTINGS_KEY));
   } catch {
     return parseSettings(null);
   }
@@ -38,7 +39,7 @@ export function readSettings(): Settings {
 
 export function storeSettings(settings: Settings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    put(SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // They still apply until the page is closed.
   }

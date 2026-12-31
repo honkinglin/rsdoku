@@ -28,6 +28,8 @@
         if (!root.dataset.root) root.lang = /^zh/i.test(language) ? "zh-CN" : "en";
         const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         root.dataset.theme = read("rsdoku.theme") ?? system;
+        // Accounts are for this address only, and for trying things out.
+        if (["rsdoku.vercel.app", "localhost"].includes(location.hostname)) root.dataset.login = "";
       })();
     </script>
     <script type="module" src="./src/main.ts"></script>
@@ -47,6 +49,7 @@
           <a href="./en/print/" data-page="print" class="to-print"><span lang="zh">打印</span><span lang="en">Print</span></a>
         </nav>
         <div class="site-tools">
+          <button id="account" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/></svg></button>
           <button id="stats" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V4M19 20V9"/></svg></button>
           <button id="language" type="button"><span lang="zh">EN</span><span lang="en">中文</span></button>
           <button id="theme" type="button"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg></button>
@@ -168,10 +171,15 @@
           <span lang="zh">最佳用时只算没用提示的局。</span
           ><span lang="en">Best times are without hints.</span>
         </p>
-        <p class="small">
+        <p class="small for-guests">
           <span lang="zh">进度和战绩会自动保存，但只在这个浏览器里。换设备或清理浏览器之前，先备份到文件。</span
           ><span lang="en">Games and statistics are saved as you play, but only in this browser. Back them up to a file before you change devices or clear your browser.</span>
         </p>
+        <p class="small for-members">
+          <span lang="zh">进度和战绩会自动保存，并同步到你的账号。</span
+          ><span lang="en">Games and statistics are saved as you play, and synced with your account.</span>
+        </p>
+        <button id="open-account" type="button"><span class="for-guests"><span lang="zh">登录并同步</span><span lang="en">Sign in to sync</span></span><span class="for-members"><span lang="zh">账号与同步</span><span lang="en">Account and sync</span></span></button>
         <div class="row-of-two">
           <button id="save-backup" type="button"><span lang="zh">备份</span><span lang="en">Back up</span></button>
           <button id="open-backup" type="button"><span lang="zh">恢复</span><span lang="en">Restore</span></button>
@@ -201,6 +209,37 @@
           <ul id="achievement-list"></ul>
         </section>
         <div id="stats-end"><button><span lang="zh">关闭</span><span lang="en">Close</span></button></div>
+      </form>
+    </dialog>
+
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <form method="dialog">
+        <h2 id="account-title"><span lang="zh">账号与同步</span><span lang="en">Account and sync</span></h2>
+        <div class="for-guests">
+          <p><span lang="zh">登录后，进度、战绩和成就会自动同步，换设备也能接着玩。不登录也能一直玩，记录只保存在这个浏览器里。</span><span lang="en">Sign in to keep your games, statistics and achievements in sync, and go on playing on another device. You can always play without, and everything stays in this browser.</span></p>
+          <button type="button" class="provider" data-provider="github"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentcolor" d="M12 .5C5.650.5.5 5.650.5 12c0 5.080 3.290 9.390 7.860 10.910.580.110.790-.250.790-.560v-2c-3.200.700-3.870-1.360-3.870-1.360-.520-1.330-1.280-1.680-1.280-1.680-1.040-.710.080-.700.080-.700 1.150.080 1.760 1.180 1.760 1.180 1.030 1.760 2.690 1.250 3.350.960.100-.750.400-1.250.730-1.540-2.550-.290-5.240-1.280-5.240-5.680 0-1.260.450-2.280 1.180-3.090-.120-.290-.510-1.460.110-3.050 0 0 .960-.310 3.160 1.180a10.980 10.980 0 0 1 5.750 0c2.200-1.490 3.160-1.180 3.160-1.180.620 1.590.230 2.760.110 3.050.740.810 1.180 1.830 1.180 3.090 0 4.420-2.690 5.390-5.250 5.670.410.360.780 1.060.780 2.140v3.170c0 .310.210.680.800.560A11.510 11.510 0 0 0 23.500 12C23.500 5.650 18.350.5 12 .5z"/></svg><span lang="zh">用 GitHub 登录</span><span lang="en">Sign in with GitHub</span></button>
+          <button type="button" class="provider" data-provider="google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#ea4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285f4" d="M46.980 24.550c0-1.570-.150-3.090-.380-4.550H24v9.020h12.940c-.580 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#fbbc05" d="M10.530 28.590c-.480-1.450-.760-2.990-.760-4.590s.270-3.140.760-4.590l-7.980-6.190C.920 16.460 0 20.120 0 24c0 3.880.920 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34a853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg><span lang="zh">用 Google 登录</span><span lang="en">Sign in with Google</span></button>
+        </div>
+        <div class="for-members">
+          <p id="account-name"></p>
+          <button id="account-sync" type="button"><span lang="zh">立即同步</span><span lang="en">Sync now</span></button>
+          <button id="sign-out" type="button"><span lang="zh">退出登录</span><span lang="en">Sign out</span></button>
+          <button id="delete-account" type="button" class="quiet-button"><span lang="zh">删除账号和云端数据</span><span lang="en">Delete account and cloud data</span></button>
+        </div>
+        <p id="account-status" class="small" role="status"></p>
+        <p class="small"><a href="./en/privacy/" class="to-privacy"><span lang="zh">我们保存什么（隐私说明）</span><span lang="en">What is stored (privacy)</span></a></p>
+        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="ask-dialog" aria-labelledby="ask-title" aria-describedby="ask-text">
+      <form method="dialog">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <div class="row-of-any">
+          <button id="ask-no" value="no"></button>
+          <button id="ask-yes" value="yes"></button>
+        </div>
       </form>
     </dialog>
 

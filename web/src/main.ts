@@ -2,6 +2,7 @@ import "@fontsource/atkinson-hyperlegible/latin-400.css";
 import "@fontsource/atkinson-hyperlegible/latin-700.css";
 import "./style.css";
 import { award } from "./awards";
+import { isSignedIn, canSignIn, takeReturn } from "./cloud";
 import { element } from "./dom";
 import { pick, switchLanguage } from "./language";
 import { siteUrl } from "./links";
@@ -11,6 +12,7 @@ import { countVisits } from "./visits";
 /** Names the buttons at the top, which only show icons. */
 function nameButtons() {
   const labels: [id: string, label: string][] = [
+    ["account", pick("账号与同步", "Account and sync")],
     ["stats", pick("战绩和成就", "Statistics and achievements")],
     ["language", pick("Switch to English", "切换到中文")],
     ["theme", isDark() ? pick("切换到浅色", "Use light colors") : pick("切换到深色", "Use dark colors")],
@@ -26,11 +28,33 @@ function openPage() {
   if (document.querySelector("#lesson")) return import("./learn");
   if (document.querySelector("#solving")) return import("./solver");
   if (document.querySelector("#sheets")) return import("./print");
+  if (document.querySelector("#privacy")) return { applyLanguage() {}, async start() {} };
   if (document.querySelector("#missing")) return import("./missing");
   return import("./play");
 }
 
+/** Accounts take a while to load, and most players do without. */
+function startAccount() {
+  if (!canSignIn()) return;
+  const returned = takeReturn();
+  document.documentElement.toggleAttribute("data-member", isSignedIn());
+  let started: Promise<typeof import("./account")> | undefined;
+  const load = () =>
+    (started ??= import("./account").then(async (account) => {
+      await account.start(returned);
+      return account;
+    }));
+  for (const id of ["account", "open-account"]) {
+    element(id).addEventListener("click", async () => {
+      element<HTMLDialogElement>("stats-dialog").close();
+      await (await load()).openAccount();
+    });
+  }
+  return returned || isSignedIn() ? load : undefined;
+}
+
 async function main() {
+  const loadAccount = startAccount();
   startTheme(nameButtons);
   // For what was done before there were achievements, so without a fuss.
   award("");
@@ -70,6 +94,8 @@ async function main() {
   await page.start();
 
   countVisits();
+  // Playing goes on without it.
+  loadAccount?.().catch(console.warn);
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     // Without it, the game still works while there is a network.
     navigator.serviceWorker.register(siteUrl("sw.js")).catch(console.warn);

@@ -17,7 +17,7 @@ interface Page {
   /** Its address below that of the language, such as "learn/x-wing/". */
   name: string;
   /** Which link at the top leads to it. */
-  section: "learn" | "solver" | "print";
+  section: "learn" | "solver" | "print" | "privacy";
   title: Bilingual;
   description: Bilingual;
   /** A class for the body. */
@@ -61,8 +61,19 @@ const PRINT: Omit<Page, "language"> = {
   render: renderPrint,
 };
 
+const PRIVACY: Omit<Page, "language"> = {
+  name: "privacy/",
+  section: "privacy",
+  title: ["隐私说明", "Privacy"],
+  description: [
+    "rsdoku 保存哪些数据、保存在哪里，以及怎样删除账号和云端数据。",
+    "What rsdoku stores, where it is kept, and how to delete your account and everything saved for it.",
+  ],
+  render: renderPrivacy,
+};
+
 const PAGES: Page[] = LANGUAGES.flatMap((language) =>
-  [CONTENTS, ...LESSONS.map(describeLesson), SOLVER, PRINT].map((page) => ({ ...page, language })),
+  [CONTENTS, ...LESSONS.map(describeLesson), SOLVER, PRINT, PRIVACY].map((page) => ({ ...page, language })),
 );
 
 /** The address of a page, such as "en/learn/x-wing/". */
@@ -76,7 +87,7 @@ const HOME_DESCRIPTION =
 
 /** For each script that a page loads after the first, the files it takes. The
     page asks for them at once, instead of finding out one by one. */
-export type Preloads = Record<"play" | Page["section"], string[]>;
+export type Preloads = Partial<Record<"play" | Page["section"], string[]>>;
 
 /** All pages, as files to write next to index.html. */
 export function buildPages(template: string, preloads?: Preloads): { file: string; html: string }[] {
@@ -361,6 +372,36 @@ function renderPrint(pick: Pick, link: (name: string) => string): string {
             <li>${pick(["做题卡住了？", "Stuck on one?"])} <a href="${link("solver/")}">${pick(["把题目输入解题器，看每一步怎么解", "Type it into the solver to see each step"])}</a></li>
           </ul>
         </section>
+      </div>
+`;
+}
+
+function renderPrivacy(pick: Pick): string {
+  const section = (title: Bilingual, items: Bilingual[]) =>
+    `<h2>${pick(title)}</h2>\n        <ul>${items.map((item) => `<li>${pick(item)}</li>`).join("")}</ul>`;
+  return `      <div id="privacy" class="about">
+        <h1>${pick(["隐私说明", "Privacy"])}</h1>
+        <p>${pick(["rsdoku 是个人开源项目，没有广告，也不出售数据。最后更新：2026 年 12 月 31 日。", "rsdoku is a personal open-source project. It shows no ads and sells no data. Last updated on December 31, 2026."])}</p>
+        ${section(["不登录时", "Without an account"], [
+          ["题目进度、战绩、成就、学过的课程和设置，只保存在你的浏览器里，不会上传。", "Your games, statistics, achievements, lessons and settings are only kept in your browser. They are not uploaded."],
+          ["清除浏览器数据会把它们一起删掉。可以在“战绩”里备份到文件。", "Clearing the data of your browser deletes them. You can back them up to a file from the statistics."],
+        ])}
+        ${section(["登录后", "With an account"], [
+          ["登录由 GitHub 或 Google 完成，我们看不到你的密码。", "You sign in with GitHub or Google. We never see your password."],
+          ["它们会把你的邮箱、名字、头像地址和账号编号交给我们，只用来认出你是谁，并在账号窗口里显示名字。我们不会给你发邮件。", "They pass on your email address, name, the address of your picture and your account number. We only use them to recognize you and to show your name in the account window. We do not send you email."],
+          ["上面列出的进度、战绩、成就、课程和设置会同步到云端，只有你自己的账号能读取和修改。网站的维护者管理数据库，技术上能看到，但只会在排查故障时查看。", "The games, statistics, achievements, lessons and settings listed above are synced to the cloud. Only your own account can read or change them. The maintainer of the site runs the database and could see them, but only looks when something has to be fixed."],
+          ["登录状态保存在你的浏览器里，退出登录后删除。", "Your browser remembers that you are signed in until you sign out."],
+        ])}
+        ${section(["谁在帮忙处理数据", "Who processes data for us"], [
+          ["账号和云端数据存放在 Supabase。它会短期保留含有 IP 地址的访问日志。", "Accounts and saved data are kept at Supabase, which also keeps access logs with IP addresses for a short time."],
+          ["网站放在 Vercel，用它统计访问量，不用 Cookie，也不记录你在玩哪道题。", "The site is hosted by Vercel, which counts visits without cookies and without the puzzle you play."],
+        ])}
+        ${section(["删除数据", "Deleting your data"], [
+          ["登录后打开“账号与同步”，点“删除账号和云端数据”，会立即删除，无法恢复。浏览器里的记录会留下，可以在浏览器设置里清除。", "Sign in, open “Account and sync” and choose “Delete account and cloud data”. They are deleted at once and cannot be recovered. The records in your browser stay until you clear them in its settings."],
+          ["也可以在 GitHub 或 Google 的账号设置里，撤销对 rsdoku 的授权。", "You can also take back the access of rsdoku in the settings of your GitHub or Google account."],
+        ])}
+        <h2>${pick(["联系", "Contact"])}</h2>
+        <p>${pick(["有问题可以", "Questions are welcome"])} <a href="https://github.com/honkinglin/rsdoku/issues">${pick(["在 GitHub 上提出", "on GitHub"])}</a>${pick(["，那里的内容是公开的，请不要写个人信息。", ". What you write there is public, so please leave out personal details."])}</p>
       </div>
 `;
 }

@@ -19,6 +19,7 @@ export async function start() {
     announce(award());
   };
   showProgress();
+  window.addEventListener("storage", showProgress);
   // There is nothing to practice in this one.
   if (lesson.list) {
     onDone();

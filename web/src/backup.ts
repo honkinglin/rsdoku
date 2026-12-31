@@ -4,20 +4,16 @@ import { isDate } from "./dates";
 import { element, onChoice } from "./dom";
 import { pick } from "./language";
 import { readPuzzle } from "./puzzle-text";
-import { type Earned, mergeEarned, parseEarned } from "./achievements";
+import { mergeEarned } from "./achievements";
 import { award } from "./awards";
 import { canShareFile, download } from "./files";
-import { type GameRecord, parseRecords } from "./records";
-import { type Settings, parseSettings, readSettings, storeSettings } from "./settings";
-import { type Stats, mergeStats, parseStats } from "./stats";
+import { type SaveData, collect, parseSave } from "./save-data";
+import { storeSettings } from "./settings";
+import { mergeStats } from "./stats";
 import {
   type Session,
-  type Slot,
   isUnfinished,
-  learnedLessons,
   readEarned,
-  readRecords,
-  readSession,
   readStats,
   restore,
   store,
@@ -26,26 +22,14 @@ import {
   storeRecords,
   storeStats,
   storeTypedPuzzle,
-  storedText,
   typedPuzzle,
 } from "./storage";
 
 const APP = "rsdoku";
 /** Far more than a backup takes. */
 const LARGEST_FILE = 1_000_000;
-/** In the order to store them, so that the free game is the one to go on with
-    unless there is a puzzle for a day. */
-const SLOTS: Slot[] = ["free", "skill", "past", "daily"];
-
-interface Backup {
+interface Backup extends SaveData {
   date: string;
-  games: Session[];
-  stats: Stats;
-  records: GameRecord[];
-  earned: Earned;
-  learned: string[];
-  /** Missing if the backup has none, so that the ones here stay. */
-  settings?: Settings;
   solver: string;
 }
 
@@ -75,19 +59,7 @@ dialog.addEventListener("cancel", () => {
 
 /** Saves everything to a file. */
 export async function saveBackup() {
-  const games = Object.fromEntries(SLOTS.map((slot) => [slot, storedText(slot)]));
-  const backup = {
-    app: APP,
-    version: 1,
-    date: today(),
-    games,
-    stats: readStats(),
-    records: readRecords(),
-    achievements: readEarned(),
-    learned: [...learnedLessons()],
-    settings: readSettings(),
-    solver: typedPuzzle(),
-  };
+  const backup = { app: APP, date: today(), ...collect(), solver: typedPuzzle() };
   const name = `rsdoku-${backup.date}.json`;
   const file = new File([JSON.stringify(backup)], name, { type: "application/json" });
   // On phones, that is the way to keep a file or send it to another device.
@@ -151,18 +123,9 @@ function parse(text: string): Backup | null {
     return null;
   }
   if (saved?.app !== APP) return null;
-  const games = SLOTS.map((slot) => readSession(slot, saved.games?.[slot]));
   return {
+    ...parseSave(saved),
     date: isDate(saved.date) ? saved.date : "",
-    games: games.filter((game) => typeof game === "object"),
-    stats: parseStats(JSON.stringify(saved.stats ?? null)),
-    records: parseRecords(JSON.stringify(saved.records ?? [])),
-    earned: parseEarned(JSON.stringify(saved.achievements ?? {})),
-    learned: Array.isArray(saved.learned)
-      ? saved.learned.filter((id: unknown) => typeof id === "string").slice(0, 100)
-      : [],
-    settings:
-      typeof saved.settings === "object" ? parseSettings(JSON.stringify(saved.settings)) : undefined,
     solver: readPuzzle(String(saved.solver ?? "")) ?? "",
   };
 }

@@ -30,7 +30,7 @@
 - **整局练技巧**：网页版可以挑一个技巧，做一整局必须用到它的题；做完能看到这题用到了哪些技巧，还能看最难那一步的讲解。
 - **涂色**：可以用六种颜色标记格子，方便理清较长的推理。
 - **趋势、成就和分享图**：网页版能看出自己有没有变快，还有 12 个成就；成绩可以做成图片分享，图上不带答案。
-- **备份与恢复**：进度随玩随存，只留在你的浏览器里；换设备时可以用备份文件带走，不用注册账号。
+- **同步与备份**：进度随玩随存，留在你的浏览器里。用 GitHub 或 Google 登录后，换设备也能接着玩；不想登录，也可以用备份文件带走。[我们保存什么](https://rsdoku.vercel.app/zh/privacy/)
 - **按习惯设置**：网页版可以让填错的数字立即标红、先选数字再点格子，或者隐藏计时。
 - **中文和英文界面**：自动跟随系统语言，也可以手动切换。
 
@@ -124,6 +124,8 @@ npm run build && npm test  # 生产构建和绑定测试
 推送到 `main` 后，CI 通过就会自动发布到 GitHub Pages。新仓库要先把 Settings > Pages > Source 设为 “GitHub Actions”。
 
 也可以部署到 [Vercel](https://vercel.com)：在那里导入仓库即可，构建方式已写在 `vercel.json` 里。这个版本会用 Vercel Web Analytics 统计访问量，要先在项目里开启。
+
+登录只在 rsdoku.vercel.app 和 localhost 上可用。要部署自己的版本，先建一个 [Supabase](https://supabase.com) 项目，在 SQL Editor 里运行 `supabase/schema.sql`，开通 GitHub 或 Google 登录，再改 `web/src/cloud.ts` 和 `web/index.html` 里的地址。
 
 ## 发布新版本
 

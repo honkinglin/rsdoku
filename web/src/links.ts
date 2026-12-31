@@ -15,7 +15,7 @@ export function lessonUrl(id = ""): string {
 
 /** Points links to pages that exist once for each language to the current one. */
 export function localizeLinks() {
-  const paths = { lessons: "learn", solver: "solver", print: "print" };
+  const paths = { lessons: "learn", solver: "solver", print: "print", privacy: "privacy" };
   for (const [name, path] of Object.entries(paths)) {
     for (const link of document.querySelectorAll<HTMLAnchorElement>(`a.to-${name}`)) {
       link.href = siteUrl(`${pick("zh", "en")}/${path}/`);

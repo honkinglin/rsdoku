@@ -117,10 +117,14 @@ export function mergeStats(one: Stats, other: Stats): Stats {
   const [first, second] = [one.streak, other.streak];
   const isFirstLater =
     first.last === second.last ? first.length >= second.length : first.last > second.last;
-  merged.streak = {
-    ...(isFirstLater ? first : second),
-    longest: Math.max(first.longest, second.longest),
-  };
+  const [later, earlier] = isFirstLater ? [first, second] : [second, first];
+  let { length } = later;
+  // Days in a row that were shared between devices.
+  if (length > 0 && earlier.length > 0) {
+    const gap = (Date.parse(later.last) - Date.parse(earlier.last)) / 86_400_000;
+    if (gap <= length) length = Math.max(length, gap + earlier.length);
+  }
+  merged.streak = { last: later.last, length, longest: Math.max(first.longest, second.longest, length) };
   return merged;
 }
 

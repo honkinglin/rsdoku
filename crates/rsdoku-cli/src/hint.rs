@@ -19,6 +19,10 @@ pub fn name_technique(technique: Technique, lang: Lang) -> &'static str {
         Technique::Skyscraper => ("摩天楼", "Skyscraper"),
         Technique::XyWing => ("XY-Wing", "XY-wing"),
         Technique::Swordfish => ("剑鱼", "Swordfish"),
+        Technique::XyzWing => ("XYZ-Wing", "XYZ-wing"),
+        Technique::UniqueRectangle => ("唯一矩形", "Unique rectangle"),
+        Technique::SimpleColoring => ("染色法", "Simple coloring"),
+        Technique::XyChain => ("XY 链", "XY-chain"),
     };
     lang.pick(chinese, english)
 }
@@ -85,6 +89,24 @@ fn explain_in_chinese(
         Technique::Swordfish => format!(
             "{digits} 在{first}、{second}和{third}都只能填在{fourth}、{fifth}或{sixth}，三处必定各占一个，所以{fourth}、{fifth}和{sixth}的其他格子不能是 {digits}。"
         ),
+        Technique::XyzWing => format!(
+            "{cell}只能是 {}。不管是哪个，它和{cell_b}、{cell_c}这三格里总有一格是 {shared}。凡是和这三格都同行、同列或同宫的格子，不能是 {shared}。",
+            join(step.digits, " 或 ").replacen(" 或 ", "、", 1)
+        ),
+        Technique::UniqueRectangle => {
+            let either = join(step.digits, " 或 ");
+            format!(
+                "{cell}、{cell_b}和{cell_c}都只能是 {either}，和{cell_d}正好是长方形的四个角。如果{cell_d}也是 {either}，这两个数字在四格里就能互换，题目会有两个解。所以它不能是 {either}。"
+            )
+        }
+        Technique::SimpleColoring => format!(
+            "{}：这条线上相邻的两格，都是 {digits} 在某一行、列或宫里仅有的两个位置，所以隔一格是，隔一格不是，两头总有一格是 {digits}。凡是和两头都同行、同列或同宫的格子，不能是 {digits}。",
+            name_chain(step, Lang::Chinese)
+        ),
+        Technique::XyChain => format!(
+            "{}：这些格子都只剩两个候选。如果第一格不是 {shared}，后面的就一格接一格定下来，最后一格是 {shared}。所以两头总有一格是 {shared}。凡是和两头都同行、同列或同宫的格子，不能是 {shared}。",
+            name_chain(step, Lang::Chinese)
+        ),
     }
 }
 
@@ -135,16 +157,49 @@ fn explain_in_english(
         Technique::Swordfish => format!(
             "In {first}, {second} and {third}, {digits} can only go in {fourth}, {fifth} or {sixth}. They must take one each, so {digits} is ruled out in the rest of {fourth}, {fifth} and {sixth}."
         ),
+        Technique::XyzWing => format!(
+            "The cell in {cell} is {}. Whichever it is, that cell, {cell_b} or {cell_c} is {shared}. That rules out {shared} in every cell that shares a row, column or box with each of the three.",
+            list_in_english(step.digits, "or")
+        ),
+        Technique::UniqueRectangle => {
+            let either = list_in_english(step.digits, "or");
+            format!(
+                "Three corners of a rectangle, {cell}, {cell_b} and {cell_c}, can only be {either}. If {cell_d} were {either} too, the digits could swap places and the puzzle would have two solutions. So it is neither."
+            )
+        }
+        Technique::SimpleColoring => format!(
+            "{}: each two neighbors in this chain are the only places for {digits} in a row, column or box. So every other cell is {digits}, and one of the two ends must be. That rules out {digits} in every cell that shares a row, column or box with both ends.",
+            name_chain(step, Lang::English)
+        ),
+        Technique::XyChain => format!(
+            "{}: each of these cells has two candidates. If the first is not {shared}, each one settles the next, and the last is {shared}. So one of the two ends is {shared}. That rules out {shared} in every cell that shares a row, column or box with both ends.",
+            name_chain(step, Lang::English)
+        ),
     }
 }
 
-/// For an XY-wing, the two digits of its first cell, and the digit that the
-/// other two cells share.
+/// The digits of a pattern that it does not rule out, and the one it does.
 fn split_digits(step: &Step) -> (DigitSet, String) {
     let removed = step.removed.iter();
     let removed = removed.fold(DigitSet::EMPTY, |all, &(_, digits)| all.union(digits));
     let pair = step.digits.intersection(removed.complement());
     (pair, join(removed, ""))
+}
+
+/// The cells of a chain in order, in short.
+fn name_chain(step: &Step, lang: Lang) -> String {
+    let cells: Vec<_> = step
+        .cells
+        .iter()
+        .map(|pos| {
+            let (row, col) = (pos.row() + 1, pos.col() + 1);
+            match lang {
+                Lang::Chinese => format!("{row}行{col}列"),
+                Lang::English => format!("r{row}c{col}"),
+            }
+        })
+        .collect();
+    cells.join(" → ")
 }
 
 pub fn name_cell(pos: Position, lang: Lang) -> String {

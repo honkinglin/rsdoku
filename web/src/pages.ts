@@ -30,10 +30,10 @@ type Pick = (text: Bilingual) => string;
 const CONTENTS: Omit<Page, "language"> = {
   name: "learn/",
   section: "learn",
-  title: ["学数独：从规则到高级技巧", "Learn Sudoku, from the rules to expert techniques"],
+  title: ["学数独：从规则到高级技巧", "Learn Sudoku, from the rules to master techniques"],
   description: [
-    `免费数独教程，共 ${LESSONS.length} 课，从规则讲到 X-Wing 和剑鱼，配有图解和练习。`,
-    `${LESSONS.length} free lessons, from the rules of Sudoku to X-wings and swordfish, with pictures and practice.`,
+    `免费数独教程，共 ${LESSONS.length} 课，从规则讲到 X-Wing、剑鱼和 XY 链，配有图解和练习。`,
+    `${LESSONS.length} free lessons, from the rules of Sudoku to X-wings, swordfish and XY-chains, with pictures and practice.`,
   ],
   kind: "at-contents",
   render: (pick, link) => renderArticle(undefined, pick, link),
@@ -72,7 +72,7 @@ function pathOf({ language, name }: { language: Language; name: string }): strin
 
 const HOME_TITLE = "Sudoku 数独 | rsdoku";
 const HOME_DESCRIPTION =
-  "Play Sudoku free, with hints that explain their reasoning, a daily puzzle and lessons from the rules to expert techniques. 免费在线数独，提示会讲清楚理由，还有每日一题和从规则到高级技巧的教程。";
+  "Play Sudoku free, with hints that explain their reasoning, a daily puzzle and lessons from the rules to master techniques. 免费在线数独，提示会讲清楚理由，还有每日一题和从规则到高级技巧的教程。";
 
 /** For each script that a page loads after the first, the files it takes. The
     page asks for them at once, instead of finding out one by one. */
@@ -331,7 +331,7 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
 }
 
 function renderPrint(pick: Pick, link: (name: string) => string): string {
-  const levels: Bilingual[] = [["简单", "Easy"], ["普通", "Normal"], ["困难", "Hard"], ["专家", "Expert"]];
+  const levels: Bilingual[] = [["简单", "Easy"], ["普通", "Normal"], ["困难", "Hard"], ["专家", "Expert"], ["大师", "Master"]];
   const options = (values: number[], chosen: number) =>
     values.map((value) => `<option${value === chosen ? " selected" : ""}>${value}</option>`).join("");
   return `      <div id="print-page">

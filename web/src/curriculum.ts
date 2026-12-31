@@ -94,6 +94,38 @@ const TECHNIQUES: TechniqueLesson[] = [
       "An X-wing with three rows: a digit has two or three places left in each of them, all within the same three columns. Each row takes one of the columns, so you can rule the digit out in the rest of all three. Rows and columns can swap roles. You will rarely need this one.",
     ],
   },
+  {
+    example: "XyzWing",
+    level: ["大师题会用到", "Used in master puzzles"],
+    text: [
+      "和 XY-Wing 很像，只是中间那格有三个候选，比如 1、2 和 3。另外两格都和它同行、同列或同宫，一个只剩 1 和 3，另一个只剩 2 和 3。不管中间填几，这三格里总有一格是 3。凡是和这三格都同行、同列或同宫的格子，都可以排除 3。中间那格也算在内，所以能排除的格子比 XY-Wing 少。",
+      "Like an XY-wing, but the middle cell has three candidates, say 1, 2 and 3. Two cells each share a row, column or box with it: one with 1 and 3, the other with 2 and 3. Whatever the middle one is, one of the three cells is 3. You can rule out 3 in every cell that shares a row, column or box with all three. The middle one counts too, so fewer cells are affected than in an XY-wing.",
+    ],
+  },
+  {
+    example: "UniqueRectangle",
+    level: ["大师题会用到", "Used in master puzzles"],
+    text: [
+      "这一招靠的是“题目只有一个解”。找两行、两列、两宫里的四格，正好是长方形的四个角，其中三格都只剩同样的两个候选，比如 4 和 7。如果第四格也填 4 或 7，这四格的 4 和 7 就能整个互换，题目会有两个解。所以第四格可以排除 4 和 7。这里的题都只有一个解，可以放心用；别处来的题要先确认这一点。",
+      "This one relies on the puzzle having only one solution. Find four cells in two rows, two columns and two boxes that form a rectangle, three of them with the same two candidates, say 4 and 7. If the fourth were 4 or 7 too, the two digits could swap places in all four cells, for a second solution. So you can rule out both in the fourth. Every puzzle here has one solution. With puzzles from elsewhere, make sure of that first.",
+    ],
+  },
+  {
+    example: "SimpleColoring",
+    level: ["大师题会用到", "Used in master puzzles"],
+    text: [
+      "只看一个数字。它在某一行、列或宫里只剩两个位置时，一格是，另一格就不是。把这样的两格一对接一对连起来，用两种颜色交替涂，必定有一种颜色全是这个数字。两头颜色不同时，总有一头是它，所以凡是和两头都同行、同列或同宫的格子，都可以排除它。做题时可以用“涂色”工具来标。",
+      "Follow one digit. Where it has just two places left in a row, column or box, one of them has it and the other does not. Link such pairs into a chain and color the cells in turns: one color has the digit everywhere, the other nowhere. If the ends differ in color, one of them has it, so you can rule it out in every cell that shares a row, column or box with both ends. In a game, the Color tool helps you keep track.",
+    ],
+  },
+  {
+    example: "XyChain",
+    level: ["大师题会用到", "Used in master puzzles"],
+    text: [
+      "XY-Wing 的加长版。把只剩两个候选的格子连成一串，每一格都和下一格同行、同列或同宫，并且有一个相同的候选。假设第一格不是 3，它就是另一个数字，下一格也跟着定下来，一格接一格推到最后。如果最后一格因此是 3，那不管怎样，两头总有一格是 3。凡是和两头都同行、同列或同宫的格子，都可以排除 3。",
+      "A longer XY-wing. Link cells with two candidates, so that each shares a candidate, and a row, column or box, with the next. Say the first is not 3. Then it is its other digit, which settles the next cell, and so on to the last. If that one turns out to be 3, one of the two ends is 3 either way. You can rule out 3 in every cell that shares a row, column or box with both ends.",
+    ],
+  },
 ];
 
 const RULES: Bilingual[] = [
@@ -144,10 +176,11 @@ const GROUPS: Bilingual[] = [
   ["基础技巧", "First techniques"],
   ["困难题的技巧", "For hard puzzles"],
   ["专家题的技巧", "For expert puzzles"],
+  ["大师题的技巧", "For master puzzles"],
 ];
 
 function groupOf(index: number): Bilingual {
-  return GROUPS[index < 2 ? 0 : index < 6 ? 1 : 2] ?? BASICS;
+  return GROUPS[index < 2 ? 0 : index < 6 ? 1 : index < 9 ? 2 : 3] ?? BASICS;
 }
 
 export const LESSONS: Lesson[] = [

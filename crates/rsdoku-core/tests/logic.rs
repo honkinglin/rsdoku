@@ -1,5 +1,6 @@
 use rsdoku_core::{
-    Board, Difficulty, Digit, Position, Puzzle, Step, Technique, next_placement, rate, solve,
+    Board, Difficulty, Digit, Position, Puzzle, Step, Technique, has_unique_solution,
+    next_placement, rate, solve,
 };
 
 fn board(text: &str) -> Board {
@@ -13,7 +14,7 @@ const TOO_HARD: &str =
 #[test]
 fn full_and_unsolvable_boards_have_no_next_placement() {
     let solution = *Puzzle::generate(1, Difficulty::Easy).solution();
-    assert_eq!(next_placement(&solution), None);
+    assert_eq!(next_placement(&solution, &solution), None);
     assert_eq!(rate(&solution), None);
     assert_eq!(rate(&Board::EMPTY), None);
     assert_eq!(rate(&board(TOO_HARD)), None);
@@ -22,7 +23,7 @@ fn full_and_unsolvable_boards_have_no_next_placement() {
 #[test]
 fn a_nearly_full_unit_gives_a_hidden_single() {
     let board = board(&format!("12345678.{}", ".".repeat(72)));
-    let steps = next_placement(&board).unwrap();
+    let steps = next_placement(&board, &board).unwrap();
     let [step] = steps.as_slice() else {
         panic!("one step is enough: {steps:?}");
     };
@@ -33,7 +34,7 @@ fn a_nearly_full_unit_gives_a_hidden_single() {
 
 /// For each technique, a position whose next placement needs it and nothing
 /// harder.
-const EXAMPLES: [(Technique, &str); 11] = [
+const EXAMPLES: [(Technique, &str); 15] = [
     (
         Technique::HiddenSingle,
         ".24..8........9.84..5...7...46...921......6...39.61...57...4...69..325.......53..",
@@ -78,16 +79,52 @@ const EXAMPLES: [(Technique, &str); 11] = [
         Technique::Swordfish,
         ".872613...21.937683.67.8.1276...2831.18637.4..5381..7.1..386..7675.2.18383.175...",
     ),
+    (
+        Technique::XyzWing,
+        ".71....428.5..3.172..71.8....2.98..1759..143818.5.72969.8..41.55.61...84417......",
+    ),
+    (
+        Technique::UniqueRectangle,
+        "512....4.9675..3184381...2..25..9.74.942...3..81.5.2961..9...5.25...1.8.8.93.5.6.",
+    ),
+    (
+        Technique::SimpleColoring,
+        "..18....4985462731.24...986..89......96287..3.325.6897.4..2831.21...4..88..1.....",
+    ),
+    (
+        Technique::XyChain,
+        "3...8241621456.7....641.2..12.67.3...63.418...4..3516.6.235.9.1.3912......1.9....",
+    ),
 ];
 
 #[test]
 fn every_technique_is_found_and_sound() {
     for (technique, text) in EXAMPLES {
         let board = board(text);
-        let steps = next_placement(&board).unwrap();
+        let steps = next_placement(&board, &board).unwrap();
         let hardest = steps.iter().map(|step| step.technique).max();
         assert_eq!(hardest, Some(technique));
         check_steps(&steps, &solve(&board).unwrap());
+    }
+}
+
+/// A unique rectangle takes for granted that there is one solution, so it must
+/// not make a board with several look like a puzzle.
+#[test]
+fn boards_with_several_solutions_are_not_rated() {
+    for seed in 0..40 {
+        let mut board = *Puzzle::generate(seed, Difficulty::Hard).givens();
+        for pos in Position::all()
+            .filter(|&pos| board.get(pos).is_some())
+            .collect::<Vec<_>>()
+        {
+            let digit = board.get(pos);
+            board.set(pos, None);
+            if !has_unique_solution(&board) {
+                assert_eq!(rate(&board), None, "{board}");
+            }
+            board.set(pos, digit);
+        }
     }
 }
 
@@ -104,12 +141,41 @@ fn every_step_of_every_game_is_sound() {
                 board.set(pos, puzzle.solution().get(pos));
             }
             while !board.is_full() {
-                let steps = next_placement(&board).expect("never needs guessing");
+                let steps = next_placement(puzzle.givens(), &board).expect("never needs guessing");
                 check_steps(&steps, puzzle.solution());
                 let (pos, digit) = steps.last().unwrap().placement().unwrap();
                 assert_eq!(board.get(pos), None);
                 board.set(pos, Some(digit));
             }
+        }
+    }
+}
+
+/// Whatever a player fills in first, hints must go on from there. Filling in
+/// part of a pattern must not hide what it rules out.
+#[test]
+fn hints_work_in_any_order() {
+    for seed in 0..150 {
+        let puzzle = Puzzle::generate(seed, Difficulty::Master);
+        let mut board = *puzzle.givens();
+        let mut state = seed;
+        while !board.is_full() {
+            let steps = next_placement(puzzle.givens(), &board)
+                .unwrap_or_else(|| panic!("stuck at seed {seed}: {board}"));
+            check_steps(&steps, puzzle.solution());
+            // Takes the hint every other time, and else any empty cell.
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let empty: Vec<_> = Position::all()
+                .filter(|&pos| board.get(pos).is_none())
+                .collect();
+            let pos = if state >> 63 == 0 {
+                steps.last().unwrap().placement().unwrap().0
+            } else {
+                empty[(state >> 33) as usize % empty.len()]
+            };
+            board.set(pos, puzzle.solution().get(pos));
         }
     }
 }

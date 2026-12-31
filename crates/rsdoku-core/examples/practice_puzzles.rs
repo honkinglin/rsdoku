@@ -11,7 +11,7 @@ use rsdoku_core::{Difficulty, Puzzle, Technique, rate};
 
 const PER_TECHNIQUE: usize = 20;
 /// Those with a lesson, apart from singles, which most puzzles are about.
-const TECHNIQUES: [Technique; 7] = [
+const TECHNIQUES: [Technique; 11] = [
     Technique::LockedCandidates,
     Technique::NakedPair,
     Technique::HiddenPair,
@@ -19,16 +19,18 @@ const TECHNIQUES: [Technique; 7] = [
     Technique::Skyscraper,
     Technique::XyWing,
     Technique::Swordfish,
+    Technique::XyzWing,
+    Technique::UniqueRectangle,
+    Technique::SimpleColoring,
+    Technique::XyChain,
 ];
 
 fn main() {
     let lists = TECHNIQUES.map(|technique| {
-        let is_hard = Difficulty::Hard.techniques().contains(&technique);
-        let difficulty = if is_hard {
-            Difficulty::Hard
-        } else {
-            Difficulty::Expert
-        };
+        let difficulty = Difficulty::ALL
+            .into_iter()
+            .find(|difficulty| difficulty.techniques().contains(&technique))
+            .expect("every technique belongs to a difficulty");
         let puzzles: Vec<String> = (0..)
             .map(|seed| Puzzle::generate(seed, difficulty))
             .filter(|puzzle| rate(puzzle.givens()) == Some(technique))

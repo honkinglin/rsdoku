@@ -94,6 +94,38 @@ const CHINESE: &[Page] = &[
             "行和列互换也一样。",
         ],
     },
+    Page {
+        title: "XYZ-Wing（大师题会用到）",
+        paragraphs: &[
+            "和 XY-Wing 很像，但中间那格有三个候选，比如 1、2 和 3。另外两格和它同行、同列或同宫，一个只剩 1 和 3，另一个只剩 2 和 3。",
+            "不管中间填几，这三格里总有一格是 3。",
+            "凡是和这三格都同行、同列或同宫的格子，都可以排除 3。",
+        ],
+    },
+    Page {
+        title: "唯一矩形（大师题会用到）",
+        paragraphs: &[
+            "两行、两列、两宫里的四格正好是长方形的四个角，其中三格都只剩同样的两个候选。",
+            "如果第四格也填其中一个，这两个数字就能互换，题目会有两个解。",
+            "这里的题都只有一个解，所以第四格可以排除这两个数字。",
+        ],
+    },
+    Page {
+        title: "染色法（大师题会用到）",
+        paragraphs: &[
+            "只看一个数字。它在某一行、列或宫里只剩两个位置时，一格是，另一格就不是。",
+            "把这样的两格一对接一对连成一串，隔一格是，隔一格不是。",
+            "一串有偶数格时，两头总有一格是它。凡是和两头都同行、同列或同宫的格子，都可以排除它。",
+        ],
+    },
+    Page {
+        title: "XY 链（大师题会用到）",
+        paragraphs: &[
+            "把只剩两个候选的格子连成一串，每一格都和下一格同行、同列或同宫，并且有一个相同的候选。",
+            "假设第一格不是 3，后面的就一格接一格定下来。如果最后一格因此是 3，那两头总有一格是 3。",
+            "凡是和两头都同行、同列或同宫的格子，都可以排除 3。",
+        ],
+    },
 ];
 
 const ENGLISH: &[Page] = &[
@@ -174,6 +206,38 @@ const ENGLISH: &[Page] = &[
             "An X-wing with three rows.",
             "A digit has two or three places left in each of them, all in the same three columns. Rule it out in the rest of those columns.",
             "Rows and columns can swap roles.",
+        ],
+    },
+    Page {
+        title: "XYZ-wing (master puzzles)",
+        paragraphs: &[
+            "Like an XY-wing, but the middle cell has three candidates, say 1, 2 and 3. The other two have 1 and 3, and 2 and 3.",
+            "Whatever the middle one is, one of the three cells is 3.",
+            "Rule out 3 in cells that share a row, column or box with all three.",
+        ],
+    },
+    Page {
+        title: "Unique rectangle (master puzzles)",
+        paragraphs: &[
+            "Four cells in two rows, two columns and two boxes form a rectangle. Three of them have the same two candidates.",
+            "If the fourth took one of those too, the two digits could swap places, for a second solution.",
+            "Every puzzle here has just one, so rule both out in the fourth.",
+        ],
+    },
+    Page {
+        title: "Simple coloring (master puzzles)",
+        paragraphs: &[
+            "Follow one digit. Where it has just two places left in a row, column or box, one has it and the other does not.",
+            "Link such pairs into a chain. Every other cell has the digit.",
+            "With an even number of cells, one of the ends has it. Rule it out in cells that share a row, column or box with both ends.",
+        ],
+    },
+    Page {
+        title: "XY-chain (master puzzles)",
+        paragraphs: &[
+            "Link cells with two candidates. Each shares a candidate, and a row, column or box, with the next.",
+            "Say the first is not 3. Then each cell settles the next. If that makes the last one 3, one of the ends is 3 either way.",
+            "Rule out 3 in cells that share a row, column or box with both ends.",
         ],
     },
 ];

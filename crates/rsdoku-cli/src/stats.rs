@@ -18,11 +18,12 @@ pub enum Category {
 }
 
 impl Category {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Level(Difficulty::Easy),
         Self::Level(Difficulty::Normal),
         Self::Level(Difficulty::Hard),
         Self::Level(Difficulty::Expert),
+        Self::Level(Difficulty::Master),
         Self::Daily,
     ];
 
@@ -33,6 +34,7 @@ impl Category {
             Self::Level(Difficulty::Normal) => "normal",
             Self::Level(Difficulty::Hard) => "hard",
             Self::Level(Difficulty::Expert) => "expert",
+            Self::Level(Difficulty::Master) => "master",
             Self::Daily => "daily",
         }
     }
@@ -43,7 +45,8 @@ impl Category {
             Self::Level(Difficulty::Normal) => 1,
             Self::Level(Difficulty::Hard) => 2,
             Self::Level(Difficulty::Expert) => 3,
-            Self::Daily => 4,
+            Self::Level(Difficulty::Master) => 4,
+            Self::Daily => 5,
         }
     }
 }
@@ -65,7 +68,7 @@ struct Streak {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
-    tallies: [Tally; 5],
+    tallies: [Tally; 6],
     streak: Option<Streak>,
 }
 

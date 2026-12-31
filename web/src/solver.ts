@@ -1,7 +1,7 @@
 import init, { Game, type HintStep } from "../wasm/rsdoku_wasm.js";
 import { element } from "./dom";
 import examples from "./examples.json";
-import { buildGrid, followArrow, hintNotes, makeInteractive, setDigit } from "./grid";
+import { buildGrid, drawChain, followArrow, hintNotes, isAlternate, makeInteractive, setDigit } from "./grid";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
@@ -283,6 +283,7 @@ function render() {
   const unexplained =
     solving && !solving.showsAnswer && !step && !solving.game.isSolved() ? easiestCell(digits) : undefined;
 
+  drawChain(board, step);
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
     const isGiven = typed[index] !== "0";
@@ -291,6 +292,7 @@ function render() {
     cell.classList.toggle("conflict", repeats.has(index));
     cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("pattern", index === unexplained || !!step?.cells.includes(index));
+    cell.classList.toggle("alternate", !!step && isAlternate(step, index));
     cell.setAttribute("aria-selected", String(isSelected));
     cell.tabIndex = isSelected ? 0 : -1;
     cell.setAttribute("aria-label", [nameCell(index), digit || pick("空", "empty")].join(pick("，", ", ")));

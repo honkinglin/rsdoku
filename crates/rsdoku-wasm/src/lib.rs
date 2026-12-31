@@ -15,6 +15,7 @@ pub enum Difficulty {
     Normal,
     Hard,
     Expert,
+    Master,
 }
 
 impl From<Difficulty> for core::Difficulty {
@@ -24,6 +25,7 @@ impl From<Difficulty> for core::Difficulty {
             Difficulty::Normal => Self::Normal,
             Difficulty::Hard => Self::Hard,
             Difficulty::Expert => Self::Expert,
+            Difficulty::Master => Self::Master,
         }
     }
 }
@@ -35,6 +37,7 @@ impl From<core::Difficulty> for Difficulty {
             core::Difficulty::Normal => Self::Normal,
             core::Difficulty::Hard => Self::Hard,
             core::Difficulty::Expert => Self::Expert,
+            core::Difficulty::Master => Self::Master,
         }
     }
 }
@@ -64,6 +67,10 @@ pub enum Technique {
     Skyscraper,
     XyWing,
     Swordfish,
+    XyzWing,
+    UniqueRectangle,
+    SimpleColoring,
+    XyChain,
 }
 
 impl From<core::Technique> for Technique {
@@ -80,6 +87,10 @@ impl From<core::Technique> for Technique {
             core::Technique::Skyscraper => Self::Skyscraper,
             core::Technique::XyWing => Self::XyWing,
             core::Technique::Swordfish => Self::Swordfish,
+            core::Technique::XyzWing => Self::XyzWing,
+            core::Technique::UniqueRectangle => Self::UniqueRectangle,
+            core::Technique::SimpleColoring => Self::SimpleColoring,
+            core::Technique::XyChain => Self::XyChain,
         }
     }
 }
@@ -98,8 +109,8 @@ pub struct HintStep {
     /// `Step::cells` in the core.
     #[wasm_bindgen(readonly)]
     pub cells: Vec<u8>,
-    /// For each cell on the board, the digits of the pattern it can hold, in
-    /// the same format as `Game.notes()`. Zero outside the pattern.
+    /// For each cell on the board, the digits worth showing as part of the
+    /// pattern, in the same format as `Game.notes()`. Zero outside the pattern.
     #[wasm_bindgen(readonly)]
     pub pattern: Vec<u16>,
     /// The digits that form the pattern, in the same format as `Game.notes()`.
@@ -117,7 +128,7 @@ impl HintStep {
     fn new(step: core::Step, candidates: &mut [DigitSet]) -> Self {
         let mut pattern = vec![0; 81];
         for pos in &step.cells {
-            let digits = candidates[pos.index()].intersection(step.digits);
+            let digits = step.digits_in(*pos, candidates[pos.index()]);
             pattern[pos.index()] = bits(digits);
         }
         let mut removed = vec![0; 81];
@@ -227,7 +238,7 @@ impl Game {
     /// mistakes. The last step places the digit. Empty if the board is full or
     /// needs harder reasoning than the hints cover.
     pub fn hint(&self) -> Vec<HintStep> {
-        let steps = core::next_placement(self.0.board()).unwrap_or_default();
+        let steps = core::next_placement(self.0.givens(), self.0.board()).unwrap_or_default();
         let mut candidates: Vec<_> = Position::all()
             .map(|pos| self.0.board().candidates(pos))
             .collect();

@@ -127,6 +127,7 @@ guessing:
 | Normal | 32 | Naked single |
 | Hard | 28 | Locked candidates, pairs, triples or X-wing |
 | Expert | 26 | Skyscraper, XY-wing or swordfish |
+| Master | 25 | XYZ-wing, unique rectangle, simple coloring or XY-chain |
 
 ## Development
 

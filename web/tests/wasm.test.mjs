@@ -17,6 +17,7 @@ test("difficulties set the number of clues", () => {
     [Difficulty.Normal, 32],
     [Difficulty.Hard, 28],
     [Difficulty.Expert, 26],
+    [Difficulty.Master, 25],
   ]) {
     const digits = Game.generate(1n, difficulty).digits();
     assert.equal(digits.length, 81);
@@ -86,7 +87,7 @@ test("mistakes are reported", () => {
 });
 
 test("a puzzle can be passed on without its progress", () => {
-  for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Expert]) {
+  for (const difficulty of [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Expert, Difficulty.Master]) {
     const game = Game.generate(1n, difficulty);
     game.place(firstEmpty(game), 1);
     assert.match(game.puzzle(), /^[0-9]{81}$/);

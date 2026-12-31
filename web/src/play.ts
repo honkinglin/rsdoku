@@ -5,8 +5,10 @@ import { FIRST_DAY, isDate } from "./dates";
 import { element, onChoice } from "./dom";
 import {
   buildGrid,
+  drawChain,
   followArrow,
   hintNotes,
+  isAlternate,
   makeInteractive,
   noteElement,
   setDigit,
@@ -709,6 +711,7 @@ function render() {
     unitContains(unit, selected),
   );
 
+  drawChain(board, step);
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
     const marks = digitsIn(notes[index] ?? 0);
@@ -722,6 +725,7 @@ function render() {
     cell.classList.toggle("conflict", wrong);
     cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("pattern", !!step && step.cells.includes(index));
+    cell.classList.toggle("alternate", !!step && isAlternate(step, index));
     // What is wrong and what a hint is about matter more.
     const color = step || wrong ? 0 : (session.colors?.[index] ?? 0);
     if (color) cell.dataset.color = String(color);

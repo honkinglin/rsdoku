@@ -1,4 +1,4 @@
-import type { HintStep } from "../wasm/rsdoku_wasm.js";
+import { type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import { digitsIn } from "./hint";
 
 /** Fills an element with nine rows of nine cells, and returns the cells. */
@@ -59,6 +59,33 @@ export function hintNotes(step: HintStep, index: number): HTMLElement[] {
   const pattern = digitsIn(step.pattern[index] ?? 0).map((digit) => noteElement(digit));
   const removed = digitsIn(step.removed[index] ?? 0).map((digit) => noteElement(digit, "removed"));
   return [...pattern, ...removed];
+}
+
+/** Whether a cell is one of those between which the digit of a chain skips. */
+export function isAlternate({ technique, cells }: HintStep, index: number): boolean {
+  return technique === Technique.SimpleColoring && cells.indexOf(index) % 2 === 1;
+}
+
+/** Draws a line through the cells of a chain, or removes the last one. */
+export function drawChain(grid: HTMLElement, step: HintStep | undefined) {
+  grid.querySelector(".chain")?.remove();
+  if (step?.technique !== Technique.SimpleColoring && step?.technique !== Technique.XyChain) return;
+  const centers = Array.from(step.cells, (cell) => [(cell % 9) + 0.5, Math.floor(cell / 9) + 0.5] as const);
+  const lines = centers.slice(1).map(([x, y], index) => {
+    const [fromX, fromY] = centers[index] ?? [x, y];
+    // Short of the middle of the cells, where the candidates are.
+    const gap = 0.36 / Math.hypot(x - fromX, y - fromY);
+    const [dx, dy] = [(x - fromX) * gap, (y - fromY) * gap];
+    return `M${fromX + dx} ${fromY + dy}L${x - dx} ${y - dy}`;
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "chain");
+  svg.setAttribute("viewBox", "0 0 9 9");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", lines.join(""));
+  svg.append(path);
+  grid.append(svg);
 }
 
 export function noteElement(digit: number, kind = "kept"): HTMLElement {

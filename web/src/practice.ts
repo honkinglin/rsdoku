@@ -1,5 +1,5 @@
 import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
-import { buildGrid, followArrow, hintNotes, makeInteractive, noteElement, setDigit } from "./grid";
+import { buildGrid, drawChain, followArrow, hintNotes, isAlternate, makeInteractive, noteElement, setDigit } from "./grid";
 import { digitsIn, explain, nameCell, nameUnit, unitContains } from "./hint";
 import { pick } from "./language";
 import { pop, shake, sweep } from "./motion";
@@ -142,6 +142,7 @@ export function buildPractice(
     another.classList.toggle("primary", isOver);
     another.textContent = isOver ? pick("再练一题", "Another one") : pick("换一题", "Another one");
     for (const key of keys.querySelectorAll("button")) key.disabled = isOver;
+    drawChain(grid, step);
     cells.forEach((cell, index) => {
       const given = Number(puzzle[index]) || 0;
       const isAnswer = exercise.cells.includes(index) && (isOver || found.has(index));
@@ -149,6 +150,7 @@ export function buildPractice(
       cell.classList.toggle("unit", units.some((unit) => unitContains(unit, index)));
       cell.classList.toggle("pattern", !isAnswer && marked.includes(index));
       cell.classList.toggle("right", isAnswer);
+      cell.classList.toggle("alternate", !!step && isAlternate(step, index));
       let content = String(given || pick("空", "empty"));
       if (given) setDigit(cell, given);
       else if (isOver && digit && exercise.cells.includes(index)) {
@@ -313,6 +315,48 @@ function makeTechniqueExercise(puzzle: string, technique: Technique): Exercise {
           `The blue cells form an XY-wing. Which cells can no longer be ${shared}? Tap them all.`,
         ),
       };
+    case Technique.XyzWing:
+      return {
+        ...base,
+        marked: pattern,
+        cells: removed,
+        question: pick(
+          `蓝色的三格组成 XYZ-Wing。哪些格子因此不能是 ${shared}？全部点出来。`,
+          `The blue cells form an XYZ-wing. Which cells can no longer be ${shared}? Tap them all.`,
+        ),
+      };
+    case Technique.UniqueRectangle:
+      return {
+        ...base,
+        units: [],
+        marked: pattern.slice(0, 3),
+        cells: removed,
+        question: pick(
+          `蓝色的三格都只剩 ${digits.join(" 和 ")}。它们和哪一格组成唯一矩形？点出来。`,
+          `The blue cells can only be ${digits.join(" or ")}. Which cell completes the unique rectangle? Tap it.`,
+        ),
+      };
+    case Technique.SimpleColoring:
+      return {
+        ...base,
+        notes: notesInQuestion,
+        marked: pattern,
+        cells: removed,
+        question: pick(
+          `图里只标了 ${digit} 的候选，线上的格子蓝紫交替，两头总有一格是 ${digit}。哪些格子因此不能是 ${digit}？全部点出来。`,
+          `Only the candidates for ${digit} are shown. Blue and purple take turns along the line, so one of its ends is ${digit}. Which cells can no longer be ${digit}? Tap them all.`,
+        ),
+      };
+    case Technique.XyChain:
+      return {
+        ...base,
+        marked: pattern,
+        cells: removed,
+        question: pick(
+          `沿着线推一推：两头总有一格是 ${shared}。哪些格子因此不能是 ${shared}？全部点出来。`,
+          `Follow the line: one of its ends must be ${shared}. Which cells can no longer be ${shared}? Tap them all.`,
+        ),
+      };
     default:
       return {
         ...base,
@@ -347,7 +391,7 @@ function whyNot({ puzzle, units, digit, marked }: Exercise, index: number): stri
     return pick("这一格已经有数字了，找一个空格", "This cell already has a digit. Look for an empty one.");
   }
   if (marked.includes(index)) {
-    return pick("蓝色的格子是依据，找受它们影响的格子", "The blue cells are the reason. Look for cells they affect.");
+    return pick("有颜色的格子是依据，找受它们影响的格子", "The colored cells are the reason. Look for cells they affect.");
   }
   if (digit !== undefined && !units.some((unit) => unitContains(unit, index))) {
     return pick(`这一格不在${nameUnit(units[0])}里`, `This cell is not in ${nameUnit(units[0])}.`);

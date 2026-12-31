@@ -35,8 +35,8 @@ export function nameTechnique(technique: Technique): string {
   return pick(...NAMES[Technique[technique] as keyof typeof Technique]);
 }
 
-/** For an XY-wing, the two digits of its first cell as a bit set, and the digit
-    that the other two cells share. */
+/** The digits of a pattern that it does not rule out as a bit set, and the one
+    it does. */
 function splitDigits(step: HintStep): [pair: number, shared: string] {
   const removed = step.removed.reduce((all, bits) => all | bits, 0);
   return [step.digits & ~removed, digitsIn(removed).join("")];
@@ -57,6 +57,7 @@ function explainInEnglish(step: HintStep, isFirst: boolean): string {
   const digit = list("and");
   const count = step.cells.length === 2 ? "two" : "three";
   const [cell = "", cellB, cellC, cellD] = Array.from(step.cells, nameCell);
+  const end = nameCell(step.cells.at(-1) ?? 0);
   const [pair, shared] = splitDigits(step);
 
   switch (step.technique) {
@@ -82,6 +83,14 @@ function explainInEnglish(step: HintStep, isFirst: boolean): string {
       return `The cell in ${cell} is ${list("or", pair)}. Either way, ${cellB} or ${cellC} is left with only ${shared}. That rules out ${shared} in every cell that shares a row, column or box with each of the two.`;
     case Technique.Swordfish:
       return `In ${first}, ${second} and ${third}, ${digit} can only go in ${fourth}, ${fifth} or ${sixth}. They must take one each, so ${digit} is ruled out in the rest of ${fourth}, ${fifth} and ${sixth}.`;
+    case Technique.XyzWing:
+      return `The cell in ${cell} is ${list("or")}. Whichever it is, that cell, ${cellB} or ${cellC} is ${shared}. That rules out ${shared} in every cell that shares a row, column or box with each of the three.`;
+    case Technique.UniqueRectangle:
+      return `Three corners of a rectangle, ${cell}, ${cellB} and ${cellC}, can only be ${list("or")}. If ${cellD} were ${list("or")} too, the digits could swap places and the puzzle would have two solutions. So it is neither.`;
+    case Technique.SimpleColoring:
+      return `Along the line, each two neighbors are the only places for ${digit} in a row, column or box. So blue and purple take turns: all cells of one color are ${digit}, and none of the other. The ends, ${cell} and ${end}, differ in color, so one of them is ${digit}. That rules out ${digit} in every cell that shares a row, column or box with both ends.`;
+    case Technique.XyChain:
+      return `Each cell on the line has two candidates. If ${cell} is not ${shared}, each one settles the next, up to ${end}, which is then ${shared}. So one of the two ends is ${shared}. That rules out ${shared} in every cell that shares a row, column or box with both ends.`;
   }
 }
 
@@ -90,6 +99,9 @@ function explainInChinese(step: HintStep, isFirst: boolean): string {
   const digits = digitsIn(step.digits).join("、");
   const count = step.cells.length === 2 ? "两" : "三";
   const [cell = "", cellB, cellC, cellD] = Array.from(step.cells, nameCell);
+  const end = nameCell(step.cells.at(-1) ?? 0);
+  const either = digitsIn(step.digits).join(" 或 ");
+  const listed = either.replace(" 或 ", "、");
   const [pair, shared] = splitDigits(step);
 
   switch (step.technique) {
@@ -115,5 +127,13 @@ function explainInChinese(step: HintStep, isFirst: boolean): string {
       return `${cell}只能是 ${digitsIn(pair).join(" 或 ")}。不管是哪个，${cellB}和${cellC}总有一格只剩 ${shared}。凡是和这两格都同行、同列或同宫的格子，不能是 ${shared}。`;
     case Technique.Swordfish:
       return `${digits} 在${first}、${second}和${third}都只能填在${fourth}、${fifth}或${sixth}，三处必定各占一个，所以${fourth}、${fifth}和${sixth}的其他格子不能是 ${digits}。`;
+    case Technique.XyzWing:
+      return `${cell}只能是 ${listed}。不管是哪个，它和${cellB}、${cellC}这三格里总有一格是 ${shared}。凡是和这三格都同行、同列或同宫的格子，不能是 ${shared}。`;
+    case Technique.UniqueRectangle:
+      return `${cell}、${cellB}和${cellC}都只能是 ${either}，和${cellD}正好是长方形的四个角。如果${cellD}也是 ${either}，这两个数字在四格里就能互换，题目会有两个解。所以它不能是 ${either}。`;
+    case Technique.SimpleColoring:
+      return `线上相邻的两格，都是 ${digits} 在某一行、列或宫里仅有的两个位置。所以蓝色和紫色当中，一种全是 ${digits}，另一种全不是。两头的${cell}和${end}颜色不同，总有一格是 ${digits}。凡是和两头都同行、同列或同宫的格子，不能是 ${digits}。`;
+    case Technique.XyChain:
+      return `线上每格都只剩两个候选。如果${cell}不是 ${shared}，后面的就一格接一格定下来，最后${end}是 ${shared}。所以两头总有一格是 ${shared}。凡是和两头都同行、同列或同宫的格子，不能是 ${shared}。`;
   }
 }

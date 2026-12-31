@@ -158,6 +158,7 @@ impl App {
             KeyCode::Char('2') => Action::NewGame(Difficulty::Normal),
             KeyCode::Char('3') => Action::NewGame(Difficulty::Hard),
             KeyCode::Char('4') => Action::NewGame(Difficulty::Expert),
+            KeyCode::Char('5') => Action::NewGame(Difficulty::Master),
             KeyCode::Char('d') => Action::Daily,
             KeyCode::Char('b') if self.details.date.is_some() => Action::Back,
             KeyCode::Esc | KeyCode::Char('g' | 'q') => {
@@ -265,7 +266,7 @@ impl App {
                     format!("The {count} digits in brackets are wrong. Fix them first.")
                 }
             };
-        } else if let Some(steps) = next_placement(self.game.board()) {
+        } else if let Some(steps) = next_placement(self.game.givens(), self.game.board()) {
             self.panel = Panel::Hint { steps, index: 0 };
         } else {
             let message = self.lang.pick(
@@ -325,7 +326,7 @@ impl App {
                 .board()
                 .candidates(pos)
                 .intersection(gone.complement());
-            pattern = left.intersection(step.digits);
+            pattern = step.digits_in(pos, left);
         }
         (pattern, removed_by(step))
     }

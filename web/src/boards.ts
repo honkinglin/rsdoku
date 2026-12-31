@@ -1,6 +1,6 @@
 import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import examples from "./examples.json";
-import { buildGrid, hintNotes, setDigit } from "./grid";
+import { buildGrid, drawChain, hintNotes, isAlternate, setDigit } from "./grid";
 import { digitsIn, explain, unitContains } from "./hint";
 import { pick } from "./language";
 import { buildPractice } from "./practice";
@@ -40,11 +40,14 @@ export function techniqueBoards(example: keyof typeof examples, onDone: () => vo
       units.some((unit) => unitContains(unit, index)),
     );
     cell.classList.toggle("pattern", step.cells.includes(index));
+    cell.classList.toggle("alternate", isAlternate(step, index));
     cell.classList.toggle("same", blockers.includes(index));
     if (puzzle[index] !== ".") return;
     if (step.removed.some(Boolean)) cell.replaceChildren(...hintNotes(step, index));
     else if (step.cells.includes(index)) setDigit(cell, digitsIn(step.digits)[0] ?? 0);
   });
+  const grid = diagram.querySelector<HTMLElement>(".grid");
+  if (grid) drawChain(grid, step);
   return [diagram, buildPractice(puzzle, Technique[example], onDone)];
 }
 

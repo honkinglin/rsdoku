@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A fifth difficulty, master, which takes an XYZ-wing, a unique rectangle, simple
+  coloring or an XY-chain. Hints explain all four, and the website draws a line
+  along chains. Each has a lesson and puzzles to practice on the website, and a
+  page in the terminal guide. Puzzles from elsewhere that are too hard to
+  explain now count as master.
+- In the library, `next_placement` also takes the clues of the puzzle.
 - A new layout for the website, with pages for playing, the daily puzzle and
   learning. Levels are above the board, keys show how many of each digit are
   left, and there is a result at the end.

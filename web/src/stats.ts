@@ -1,7 +1,7 @@
 // Works without a browser or a build, for the tests.
 import { addDays, isDate } from "./dates.ts";
 
-export type Category = "easy" | "normal" | "hard" | "expert" | "daily";
+export type Category = "easy" | "normal" | "hard" | "expert" | "master" | "daily";
 
 export interface Tally {
   solved: number;
@@ -35,6 +35,7 @@ export function noStats(): Stats {
       normal: { solved: 0 },
       hard: { solved: 0 },
       expert: { solved: 0 },
+      master: { solved: 0 },
       daily: { solved: 0 },
     },
     streak: { last: "", length: 0, longest: 0 },

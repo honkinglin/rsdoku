@@ -15,6 +15,10 @@ export const NAMES: Record<keyof typeof Technique, Bilingual> = {
   Skyscraper: ["摩天楼", "Skyscraper"],
   XyWing: ["XY-Wing", "XY-wing"],
   Swordfish: ["剑鱼", "Swordfish"],
+  XyzWing: ["XYZ-Wing", "XYZ-wing"],
+  UniqueRectangle: ["唯一矩形", "Unique rectangle"],
+  SimpleColoring: ["染色法", "Simple coloring"],
+  XyChain: ["XY 链", "XY-chain"],
 };
 
 const NAMES_IN_ORDER = Object.keys(NAMES) as (keyof typeof Technique)[];

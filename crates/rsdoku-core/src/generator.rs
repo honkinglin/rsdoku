@@ -18,11 +18,19 @@ pub enum Difficulty {
     Hard,
     /// Also needs a skyscraper, an XY-wing or a swordfish. 26 clues.
     Expert,
+    /// Also needs an XYZ-wing, a unique rectangle or a chain. 25 clues.
+    Master,
 }
 
 impl Difficulty {
     /// All difficulties, easiest first.
-    pub const ALL: [Self; 4] = [Self::Easy, Self::Normal, Self::Hard, Self::Expert];
+    pub const ALL: [Self; 5] = [
+        Self::Easy,
+        Self::Normal,
+        Self::Hard,
+        Self::Expert,
+        Self::Master,
+    ];
 
     /// The exact number of clues in puzzles of this difficulty.
     pub const fn clues(self) -> usize {
@@ -31,17 +39,18 @@ impl Difficulty {
             Self::Normal => 32,
             Self::Hard => 28,
             Self::Expert => 26,
+            Self::Master => 25,
         }
     }
 
     /// The difficulty of any puzzle, judged by its [rating](rate) alone.
-    /// Puzzles that need harder techniques than these count as expert.
+    /// Puzzles that need harder techniques than these count as master.
     pub fn of(givens: &Board) -> Self {
         let rating = rate(givens);
         Self::ALL
             .into_iter()
             .find(|difficulty| rating.is_some_and(|r| difficulty.techniques().contains(&r)))
-            .unwrap_or(Self::Expert)
+            .unwrap_or(Self::Master)
     }
 
     /// The possible [ratings](rate) of puzzles of this difficulty.
@@ -51,6 +60,7 @@ impl Difficulty {
             Self::Normal => Technique::NakedSingle..=Technique::NakedSingle,
             Self::Hard => Technique::LockedCandidates..=Technique::XWing,
             Self::Expert => Technique::Skyscraper..=Technique::Swordfish,
+            Self::Master => Technique::XyzWing..=Technique::XyChain,
         }
     }
 }

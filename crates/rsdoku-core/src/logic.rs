@@ -1,5 +1,6 @@
 //! Solving the way people do: one explainable step at a time.
 
+use crate::solver::has_unique_solution;
 use crate::{Board, Digit, DigitSet, Position};
 
 /// A way of reasoning about the board, from easiest to hardest.
@@ -38,11 +39,30 @@ pub enum Technique {
     XyWing,
     /// Like [`XWing`](Self::XWing), with three rows and three columns.
     Swordfish,
+    /// Like [`XyWing`](Self::XyWing), but the first cell can hold the third
+    /// digit too. One of the three cells must hold it, so it can be removed
+    /// from all cells that share a unit with each of them.
+    XyzWing,
+    /// Four cells, none of them a clue, form the corners of a rectangle in two
+    /// boxes, and three of them can hold only the same two digits. If the fourth held one of those
+    /// digits, they could be swapped for a second solution. A puzzle has only
+    /// one, so the fourth holds neither.
+    UniqueRectangle,
+    /// A chain of cells, where each two neighbors are the only places for a
+    /// digit in some unit, so that exactly one of the two holds it. With an
+    /// even number of cells, one of the ends holds the digit, so it can be
+    /// removed from all cells that share a unit with both.
+    SimpleColoring,
+    /// A chain of cells with two possible digits, each sharing a unit and a
+    /// digit with the next. If the first does not hold the digit it shares
+    /// with the last, then the last does, so the digit can be removed from all
+    /// cells that share a unit with both.
+    XyChain,
 }
 
 impl Technique {
     /// All techniques, easiest first.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 15] = [
         Self::HiddenSingle,
         Self::NakedSingle,
         Self::LockedCandidates,
@@ -54,6 +74,10 @@ impl Technique {
         Self::Skyscraper,
         Self::XyWing,
         Self::Swordfish,
+        Self::XyzWing,
+        Self::UniqueRectangle,
+        Self::SimpleColoring,
+        Self::XyChain,
     ];
 }
 
@@ -100,17 +124,21 @@ impl Unit {
 pub struct Step {
     /// The reasoning used.
     pub technique: Technique,
-    /// Where the pattern is. Empty for a naked single and an XY-wing. For
+    /// Where the pattern is. Empty for a naked single, a wing and a chain. For
     /// locked candidates, the unit the digit is confined to, then the unit it
     /// is removed from. For an X-wing or a swordfish, the lines the digit is
     /// confined to, then the lines it is removed from. For a skyscraper, the
-    /// two lines the digit is confined to, then the line they share.
+    /// two lines the digit is confined to, then the line they share. For a
+    /// unique rectangle, its two rows, then its two columns.
     pub units: Vec<Unit>,
     /// The cells that form the pattern. For a skyscraper, the two in the shared
     /// line come first, then the two of which one holds the digit. For an
-    /// XY-wing, the cell with the first two digits comes first.
+    /// XY-wing or an XYZ-wing, the cell that shares a unit with both others
+    /// comes first. For a unique rectangle, the cell that can hold more than
+    /// the two digits comes last. The cells of a chain are in order.
     pub cells: Vec<Position>,
-    /// The digits that form the pattern.
+    /// The digits that form the pattern. For a wing or an XY-chain, they
+    /// include the one that is ruled out.
     pub digits: DigitSet,
     /// Candidates that the step rules out. Empty for singles, which instead
     /// show that the only digit belongs in the only cell.
@@ -128,6 +156,23 @@ impl Step {
         }
     }
 
+    /// The digits worth showing in a cell of the pattern, out of those it can
+    /// hold before the step. Leaves out the ones that the step rules out.
+    pub fn digits_in(&self, pos: Position, candidates: DigitSet) -> DigitSet {
+        if !self.cells.contains(&pos) {
+            return DigitSet::EMPTY;
+        }
+        // Its last cell matters for what else it can hold.
+        let shown = match self.technique {
+            Technique::UniqueRectangle => candidates,
+            _ => candidates.intersection(self.digits),
+        };
+        let removed = self.removed.iter().filter(|&&(cell, _)| cell == pos);
+        removed.fold(shown, |left, (_, digits)| {
+            left.intersection(digits.complement())
+        })
+    }
+
     /// Whether both are the same pattern, regardless of what it rules out.
     fn same_pattern(&self, other: &Self) -> bool {
         self.technique == other.technique
@@ -143,9 +188,10 @@ impl Step {
 /// The last step places the digit. Any steps before it rule out candidates,
 /// and every one of them is needed.
 ///
-/// The digits on the board are taken to be correct.
-pub fn next_placement(board: &Board) -> Option<Vec<Step>> {
-    let start = Candidates::new(board);
+/// The digits on the board are taken to be correct, and `givens` to be the
+/// puzzle it started from, with exactly one solution.
+pub fn next_placement(givens: &Board, board: &Board) -> Option<Vec<Step>> {
+    let start = Candidates::new(givens, board);
     let mut state = start.clone();
     let mut steps = Vec::new();
     loop {
@@ -175,34 +221,36 @@ pub fn next_placement(board: &Board) -> Option<Vec<Step>> {
 ///
 /// A board that can be rated has exactly one solution.
 pub fn rate(board: &Board) -> Option<Technique> {
-    let mut state = Candidates::new(board);
+    let mut state = Candidates::new(board, board);
     let mut hardest = None;
+    let mut assumes_unique = false;
     while !state.board.is_full() {
         let step = state.easiest_step()?;
         hardest = hardest.max(Some(step.technique));
+        assumes_unique |= step.technique == Technique::UniqueRectangle;
         state.apply(&step);
     }
-    if state.board.is_solved() {
-        hardest
-    } else {
-        None
-    }
+    // A unique rectangle takes for granted what is to be shown here.
+    let is_unique = !assumes_unique || has_unique_solution(board);
+    hardest.filter(|_| state.board.is_solved() && is_unique)
 }
 
 /// A board and the digits still possible in each empty cell.
 #[derive(Clone)]
 struct Candidates {
+    givens: Board,
     board: Board,
     cells: [DigitSet; 81],
 }
 
 impl Candidates {
-    fn new(board: &Board) -> Self {
+    fn new(givens: &Board, board: &Board) -> Self {
         let mut cells = [DigitSet::EMPTY; 81];
         for pos in Position::all().filter(|&pos| board.get(pos).is_none()) {
             cells[pos.index()] = board.candidates(pos);
         }
         Self {
+            givens: *givens,
             board: *board,
             cells,
         }
@@ -260,6 +308,10 @@ impl Candidates {
             Technique::XWing | Technique::Swordfish => Box::new(self.fish(technique).into_iter()),
             Technique::Skyscraper => Box::new(self.skyscrapers().into_iter()),
             Technique::XyWing => Box::new(self.xy_wings().into_iter()),
+            Technique::XyzWing => Box::new(self.xyz_wings().into_iter()),
+            Technique::UniqueRectangle => Box::new(self.unique_rectangles().into_iter()),
+            Technique::SimpleColoring => Box::new(self.simple_colorings().into_iter()),
+            Technique::XyChain => Box::new(self.xy_chains().into_iter()),
         }
     }
 
@@ -526,6 +578,175 @@ impl Candidates {
         steps
     }
 
+    fn xyz_wings(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for pivot in Position::all().filter(|&pos| self.get(pos).len() == 3) {
+            let digits = self.get(pivot);
+            let wings: Vec<_> = pivot
+                .peers()
+                .filter(|&pos| self.get(pos).len() == 2 && self.get(pos).union(digits) == digits)
+                .collect();
+            for (index, &a) in wings.iter().enumerate() {
+                for &b in &wings[index + 1..] {
+                    let shared = self.get(a).intersection(self.get(b));
+                    if shared.len() != 1 {
+                        continue;
+                    }
+                    let mut removed = self.removable_from_both(a, b, shared);
+                    removed.retain(|&(pos, _)| pivot.peers().any(|peer| peer == pos));
+                    if !removed.is_empty() {
+                        steps.push(Step {
+                            technique: Technique::XyzWing,
+                            units: Vec::new(),
+                            cells: vec![pivot, a, b],
+                            digits,
+                            removed,
+                        });
+                    }
+                }
+            }
+        }
+        steps
+    }
+
+    /// Cells that were filled in count too, or filling in one corner would hide
+    /// what the rectangle rules out. Only the clues of the puzzle do not.
+    fn unique_rectangles(&self) -> Vec<Step> {
+        let possible = |pos: Position| match self.board.get(pos) {
+            Some(digit) => DigitSet::from_iter([digit]),
+            None => self.get(pos),
+        };
+        let mut steps = Vec::new();
+        for last in Position::all().filter(|&pos| !self.get(pos).is_empty()) {
+            for beside in Unit::Row(last.row()).cells().filter(|&pos| pos != last) {
+                for above in Unit::Col(last.col()).cells().filter(|&pos| pos != last) {
+                    // Digits can only be swapped between two boxes.
+                    let same_box = [beside, above].map(|pos| pos.box_index() == last.box_index());
+                    let Some(opposite) = Position::new(above.row(), beside.col()) else {
+                        continue;
+                    };
+                    let others = [beside, above, opposite];
+                    if same_box[0] == same_box[1]
+                        || others.iter().any(|&pos| self.givens.get(pos).is_some())
+                    {
+                        continue;
+                    }
+                    let digits = others
+                        .iter()
+                        .fold(DigitSet::EMPTY, |set, &pos| set.union(possible(pos)));
+                    let removed = self.get(last).intersection(digits);
+                    if digits.len() != 2 || removed.is_empty() {
+                        continue;
+                    }
+                    steps.push(Step {
+                        technique: Technique::UniqueRectangle,
+                        units: vec![
+                            Unit::Row(last.row()),
+                            Unit::Row(above.row()),
+                            Unit::Col(last.col()),
+                            Unit::Col(beside.col()),
+                        ],
+                        cells: vec![beside, above, opposite, last],
+                        digits,
+                        removed: vec![(last, removed)],
+                    });
+                }
+            }
+        }
+        steps
+    }
+
+    /// The shortest chains come first, as they are the easiest to follow.
+    fn simple_colorings(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for digit in Digit::all() {
+            let mut links = vec![Vec::new(); 81];
+            for unit in Unit::all() {
+                if let [a, b] = self.places(unit, digit)[..] {
+                    links[a.index()].push(b);
+                    links[b.index()].push(a);
+                }
+            }
+            let digits = DigitSet::from_iter([digit]);
+            for start in Position::all().filter(|pos| !links[pos.index()].is_empty()) {
+                let chains = shortest_chains(start, |&pos| links[pos.index()].clone(), |&pos| pos);
+                // Two cells are locked candidates.
+                let chains = chains
+                    .into_iter()
+                    .filter(|c| c.len() >= 4 && c.len() % 2 == 0);
+                steps.extend(
+                    chains.filter_map(|cells| {
+                        self.chain_step(Technique::SimpleColoring, cells, digits)
+                    }),
+                );
+            }
+        }
+        steps.sort_by_key(|step| step.cells.len());
+        steps
+    }
+
+    /// The shortest chains come first, as they are the easiest to follow.
+    fn xy_chains(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        for start in Position::all().filter(|&pos| self.get(pos).len() == 2) {
+            for shared in self.get(start).iter() {
+                let digits = DigitSet::from_iter([shared]);
+                let left = |pos: Position, digits: DigitSet| {
+                    self.get(pos).intersection(digits.complement())
+                };
+                // Each cell comes with the digit it holds if the first one does
+                // not hold the shared digit.
+                let next = |&(pos, holds): &(Position, DigitSet)| {
+                    pos.peers()
+                        .filter(|&peer| self.get(peer).len() == 2)
+                        .map(|peer| (peer, left(peer, holds)))
+                        .filter(|(_, others)| others.len() == 1)
+                        .collect()
+                };
+                let chains = shortest_chains((start, left(start, digits)), next, |link| link.0);
+                for chain in chains {
+                    // Three cells are an XY-wing, and two a naked pair.
+                    if chain.len() >= 4 && chain.last().is_some_and(|link| link.1 == digits) {
+                        let cells: Vec<_> = chain.into_iter().map(|(pos, _)| pos).collect();
+                        let all = cells
+                            .iter()
+                            .fold(DigitSet::EMPTY, |set, &pos| set.union(self.get(pos)));
+                        let step = self.chain_step(Technique::XyChain, cells, digits);
+                        steps.extend(step.map(|step| Step {
+                            digits: all,
+                            ..step
+                        }));
+                    }
+                }
+            }
+        }
+        steps.sort_by_key(|step| step.cells.len());
+        steps
+    }
+
+    /// Rules out a digit that one of the ends of a chain must hold.
+    fn chain_step(
+        &self,
+        technique: Technique,
+        cells: Vec<Position>,
+        digits: DigitSet,
+    ) -> Option<Step> {
+        let (&first, &last) = (cells.first()?, cells.last()?);
+        // Every chain is found from both ends.
+        if first.index() > last.index() {
+            return None;
+        }
+        let mut removed = self.removable_from_both(first, last, digits);
+        removed.retain(|(pos, _)| !cells.contains(pos));
+        (!removed.is_empty()).then_some(Step {
+            technique,
+            units: Vec::new(),
+            cells,
+            digits,
+            removed,
+        })
+    }
+
     /// The candidates among `digits` in cells that share a unit with `a` and
     /// one with `b`.
     fn removable_from_both(
@@ -540,6 +761,29 @@ impl Candidates {
             .filter(|(_, digits)| !digits.is_empty())
             .collect()
     }
+}
+
+/// The shortest chain from `start` to each link that can be reached, without
+/// passing through a cell twice.
+fn shortest_chains<T: Clone + PartialEq>(
+    start: T,
+    next: impl Fn(&T) -> Vec<T>,
+    cell: impl Fn(&T) -> Position,
+) -> Vec<Vec<T>> {
+    let mut chains = vec![vec![start]];
+    let mut index = 0;
+    while let Some(chain) = chains.get(index).cloned() {
+        for link in chain.last().map(&next).unwrap_or_default() {
+            let is_known = chains.iter().any(|other| other.last() == Some(&link));
+            if !is_known && !chain.iter().any(|other| cell(other) == cell(&link)) {
+                let mut longer = chain.clone();
+                longer.push(link);
+                chains.push(longer);
+            }
+        }
+        index += 1;
+    }
+    chains
 }
 
 /// Rows crossed by columns, or columns crossed by rows.

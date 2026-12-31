@@ -126,6 +126,7 @@ const fn level(difficulty: Difficulty) -> (&'static str, &'static str) {
         Difficulty::Normal => ("普通", "Normal"),
         Difficulty::Hard => ("困难", "Hard"),
         Difficulty::Expert => ("专家", "Expert"),
+        Difficulty::Master => ("大师", "Master"),
     }
 }
 
@@ -409,6 +410,7 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             lines.push(key_line("2", lang.pick("普通", "Normal")));
             lines.push(key_line("3", lang.pick("困难", "Hard")));
             lines.push(key_line("4", lang.pick("专家", "Expert")));
+            lines.push(key_line("5", lang.pick("大师", "Master")));
             lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
         Panel::Shared(_) => {
@@ -721,7 +723,7 @@ mod tests {
     }
 
     #[test]
-    fn expert_hints_fit() {
+    fn long_hints_fit() {
         for (puzzle, chinese, english) in [
             (
                 "184..2...5.9.168426.248..15.....4.9149..215..713695284...163....67.481.33.12...68",
@@ -737,6 +739,26 @@ mod tests {
                 ".872613...21.937683.67.8.1276...2831.18637.4..5381..7.1..386..7675.2.18383.175...",
                 "剑鱼",
                 "Swordfish",
+            ),
+            (
+                ".71....428.5..3.172..71.8....2.98..1759..143818.5.72969.8..41.55.61...84417......",
+                "XYZ-Wing",
+                "XYZ-wing",
+            ),
+            (
+                "512....4.9675..3184381...2..25..9.74.942...3..81.5.2961..9...5.25...1.8.8.93.5.6.",
+                "唯一矩形",
+                "Unique rectangle",
+            ),
+            (
+                "..18....4985462731.24...986..89......96287..3.325.6897.4..2831.21...4..88..1.....",
+                "染色法",
+                "Simple coloring",
+            ),
+            (
+                "3...8241621456.7....641.2..12.67.3...63.418...4..3516.6.235.9.1.3912......1.9....",
+                "XY 链",
+                "XY-chain",
             ),
         ] {
             for lang in [Lang::Chinese, Lang::English] {

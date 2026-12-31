@@ -13,6 +13,8 @@
   --accent: #2747d4;
   --on-accent: #ffffff;
   --accent-soft: #e3e9ff;
+  --alternate: #7a2e9e;
+  --chain: #d9480f;
   --peer: #edf1fa;
   --selected: #bfcfff;
   --marker: #ffe37a;
@@ -48,6 +50,8 @@
   --accent: #9db2ff;
   --on-accent: #111a3d;
   --accent-soft: #28325a;
+  --alternate: #e3a6f5;
+  --chain: #ff9d5c;
   --peer: #232938;
   --selected: #3b4d8f;
   --marker: #665713;
@@ -290,9 +294,16 @@ main {
   white-space: nowrap;
 }
 
-@media (max-width: 374px) {
+@media (max-width: 479px) {
   #levels button {
     padding: 0 7px;
+  }
+}
+
+@media (max-width: 374px) {
+  #levels button {
+    padding: 0 5px;
+    font-size: 14px;
   }
 }
 
@@ -459,6 +470,34 @@ body:not(.solved) #board .cell[data-color][aria-selected="true"] {
 #board .cell.pattern {
   background: var(--accent);
   color: var(--on-accent);
+}
+
+/* Every other cell of a chain. */
+.cell.pattern.alternate,
+#board .cell.pattern.alternate {
+  background: var(--alternate);
+}
+
+.grid:has(.chain) {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The line is above the colors of the cells, and below what is in them. */
+.grid:has(.chain) :is(.digit, .note) {
+  position: relative;
+  z-index: 1;
+}
+
+.chain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--chain);
+  stroke-width: 0.08;
+  pointer-events: none;
 }
 
 .cell.right {

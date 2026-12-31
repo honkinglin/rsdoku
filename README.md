@@ -44,6 +44,9 @@ hints that explain their reasoning.
   puzzle that takes it. After a win, see which techniques were needed and have
   the hardest step explained.
 - **Colors.** Mark cells in six colors while you work out longer chains.
+- **Progress and achievements.** In the browser, see whether you are getting
+  faster, earn achievements, and share a result as an image that does not give
+  the solution away.
 - **Backups.** Games are saved as you play, only in your browser. Take them to
   another one with a backup file, without an account.
 - **Your way to play.** In the browser, you can have mistakes marked at once,

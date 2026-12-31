@@ -1,4 +1,7 @@
 import init, { Difficulty, Game, type HintStep, MoveResult, Technique } from "../wasm/rsdoku_wasm.js";
+import type { Achievement } from "./achievements";
+import { award } from "./awards";
+import { badgeImage } from "./badge";
 import { openCalendar, startCalendar } from "./calendar";
 import { dailyPuzzle, nameDate, today } from "./daily";
 import { FIRST_DAY, isDate } from "./dates";
@@ -33,6 +36,7 @@ import {
   readStats,
   restore,
   store,
+  storeRecords,
   storeStats,
   storeTime,
 } from "./storage";
@@ -236,6 +240,7 @@ interface Win {
   best: number | undefined;
   /** Daily puzzles solved on days in a row. */
   days: number;
+  earned: Achievement[];
 }
 
 /** Adds the game to the statistics if it has just been solved. */
@@ -246,16 +251,24 @@ function countWin(): Win | null {
   const category = date ? "daily" : CATEGORIES[difficulty];
   const late = slot === "past";
   const stats = readStats();
+  // A daily puzzle only counts the first time.
+  const isRepeat = date !== undefined && stats.days.includes(date);
   const isRecord = addWin(stats, { category, seconds, hinted, date, late });
   storeStats(stats);
+  if (!isRepeat) {
+    const skill = slot === "skill" ? currentSkill() : undefined;
+    storeRecords([
+      { at: Date.now(), category, seconds: seconds && Math.floor(seconds), hinted, best: isRecord, date, skill },
+    ]);
+  }
   const days = date && !late ? currentStreak(stats, date) : 0;
   let news = "";
   if (isRecord) news = pick("，新纪录！", " A new best!");
   else if (days > 1) news = pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`);
-  return { news, isRecord, best: stats.tallies[category].best, days };
+  return { news, isRecord, best: stats.tallies[category].best, days, earned: award() };
 }
 
-function showWin({ isRecord, best, days }: Win) {
+function showWin({ isRecord, best, days, earned }: Win) {
   const { seconds, hinted, date, slot } = session;
   const time = element("win-time");
   time.hidden = seconds === undefined;
@@ -276,6 +289,13 @@ function showWin({ isRecord, best, days }: Win) {
     past: pick("再挑一天", "Choose another day"),
     skill: pick("再练一局", "Practice again"),
   }[slot];
+  element("win-earned").replaceChildren(
+    ...earned.map(({ badge, title }) => {
+      const item = document.createElement("li");
+      item.append(badgeImage(badge), `${pick("新成就：", "New achievement: ")}${pick(...title)}`);
+      return item;
+    }),
+  );
   showReview();
   winDialog.showModal();
 }
@@ -311,7 +331,27 @@ function onWinChoice(choice: string) {
   else if (choice === "again" && session.slot === "past") openCalendar(session.date);
   else if (choice === "again" && session.slot === "skill") void newSkill(currentSkill());
   else if (choice === "again") openNew(difficulty);
-  else if (choice === "share") void sharePuzzle();
+  else if (choice === "share") void shareResult();
+}
+
+/** Offers an image of how the game went, which does not show the solution. */
+async function shareResult() {
+  const { game, seconds, hinted = false, date } = session;
+  const level = date ? pick("每日一题 ", "Daily puzzle, ") + nameDate(date) : pick(`${LEVELS[difficulty][0]}数独`, `${LEVELS[difficulty][1]} Sudoku`);
+  const link = linkTo(game);
+  const [{ drawResult }, { openImage }] = await Promise.all([import("./card"), import("./share-image")]);
+  const canvas = await drawResult({ puzzle: game.puzzle(), level, seconds, hinted });
+  const time = seconds === undefined ? "" : formatTime(seconds);
+  await openImage(
+    canvas,
+    "rsdoku",
+    pick(
+      `我完成了一局${level}${time && `，用时 ${time}`}`,
+      `Solved: ${level}${time && ` in ${time}`}`,
+    ),
+    link,
+    pick("复制这题的链接", "Copy link to the puzzle"),
+  );
 }
 
 async function sharePuzzle() {

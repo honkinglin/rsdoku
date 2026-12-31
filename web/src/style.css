@@ -1444,6 +1444,247 @@ dialog h2 {
   font-variant-numeric: tabular-nums;
 }
 
+#win-earned {
+  display: grid;
+  gap: 6px;
+  justify-content: center;
+  padding: 0;
+  font-weight: 700;
+  list-style: none;
+}
+
+#win-earned:empty {
+  display: none;
+}
+
+#win-earned li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#win-earned .badge {
+  width: 24px;
+}
+
+.badge {
+  flex: none;
+  width: 40px;
+}
+
+.badge-0 {
+  fill: var(--line);
+}
+
+.badge-1 {
+  fill: var(--accent);
+}
+
+.badge-2 {
+  fill: #ffd84d;
+}
+
+.badge-3 {
+  fill: var(--text);
+}
+
+/* What was just earned in a lesson. */
+#toast {
+  display: flex;
+  position: fixed;
+  z-index: 10;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(20 27 48 / 0.18);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+#toast .badge {
+  width: 28px;
+}
+
+/* The tabs stay in place, however much each of them shows. */
+#stats-dialog {
+  margin-top: max(12px, 6vh);
+}
+
+#stats-dialog :is(section, #trend):not([hidden]) {
+  display: grid;
+  gap: 14px;
+}
+
+#stats-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+#stats-tabs button {
+  min-height: 40px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
+}
+
+#stats-tabs button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 374px) {
+  #stats-tabs {
+    gap: 0;
+  }
+
+  #stats-tabs button {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+}
+
+/* Always at hand, as the lists can be long. */
+#stats-dialog {
+  padding-bottom: 0;
+}
+
+#stats-end {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  margin-top: -10px;
+  padding: 10px 0 20px;
+  background: var(--surface);
+}
+
+#share-dialog .row-of-any button {
+  padding-inline: 6px;
+}
+
+#share-status:empty {
+  display: none;
+}
+
+.trend-choice select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+#trend-recent {
+  font: 600 36px/1.2 system-ui, sans-serif;
+}
+
+#trend-chart {
+  height: 170px;
+}
+
+#trend-chart svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+#trend-chart text {
+  fill: var(--quiet);
+  font: 12px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-line {
+  stroke: var(--line);
+}
+
+.chart-guide {
+  stroke: var(--quiet);
+}
+
+.chart-times {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-dot {
+  fill: var(--accent);
+}
+
+.chart-dot.hinted {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+/* The slider is there for the keyboard, and shows on the chart. */
+#trend-chart:has(+ #trend-pick:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#trend-games td:nth-child(2) {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#achievement-list {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+#achievement-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#achievement-list li > div {
+  display: grid;
+  flex: 1;
+  line-height: 1.4;
+}
+
+#achievement-list li > div span,
+#achievement-list .count {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#achievement-list button {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+#achievement-list li:not(.earned) .badge rect:not(.badge-0) {
+  fill: var(--thin);
+}
+
+#share-image {
+  justify-self: center;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: max(200px, 100dvh - 400px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
 #stats-dialog table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;

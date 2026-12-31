@@ -4,7 +4,10 @@ import type { Session } from "./storage";
 
 /** The player's local date, as YYYY-MM-DD. */
 export function today(): string {
-  const now = new Date();
+  return dayOf(new Date());
+}
+
+export function dayOf(now: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

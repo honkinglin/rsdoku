@@ -28,6 +28,11 @@
   “Skills” above the board or from its lesson.
 - After a win on the website, see which techniques the puzzle took, and its
   hardest step explained in the solver.
+- See on the website how your times develop, with the last 30 games of each level
+  in a chart, and earn twelve achievements for playing and learning. Both stay in
+  the browser and are part of backups.
+- Share an image of a result or an achievement. The puzzle is on it, but not the
+  solution.
 - Color cells on the website, to keep track of longer chains of reasoning.
 - Back up games, statistics and settings to a file on the website, and restore
   them in another browser. Restoring combines statistics and never lowers them.

@@ -129,6 +129,7 @@
         <p id="win-time"></p>
         <p id="win-level"></p>
         <p id="win-news"></p>
+        <ul id="win-earned"></ul>
         <div id="win-review">
           <p><span lang="zh">这题用到的技巧</span><span lang="en">What this puzzle took</span></p>
           <ul id="win-skills"></ul>
@@ -136,7 +137,7 @@
         </div>
         <button id="win-again" value="again" class="primary"></button>
         <div class="row-of-two">
-          <button value="share"><span lang="zh">分享这题</span><span lang="en">Share puzzle</span></button>
+          <button value="share"><span lang="zh">分享成绩</span><span lang="en">Share result</span></button>
           <button value=""><span lang="zh">看看棋盘</span><span lang="en">See the board</span></button>
         </div>
       </form>
@@ -145,7 +146,13 @@
 
     <dialog id="stats-dialog" aria-labelledby="stats-title">
       <form method="dialog">
-        <h2 id="stats-title"><span lang="zh">战绩</span><span lang="en">Statistics</span></h2>
+        <h2 id="stats-title"><span lang="zh">战绩和成就</span><span lang="en">Your progress</span></h2>
+        <div id="stats-tabs" role="group" aria-labelledby="stats-title">
+          <button type="button" value="overview"><span lang="zh">总览</span><span lang="en">Overview</span></button>
+          <button type="button" value="trend"><span lang="zh">趋势</span><span lang="en">Times</span></button>
+          <button type="button" value="achievements"><span lang="zh">成就</span><span lang="en">Achievements</span></button>
+        </div>
+        <section id="stats-overview">
         <table>
           <thead>
             <tr>
@@ -170,6 +177,44 @@
           <button id="open-backup" type="button"><span lang="zh">恢复</span><span lang="en">Restore</span></button>
         </div>
         <input id="backup-file" type="file" accept=".json,application/json" hidden />
+        </section>
+        <section id="stats-trend" hidden>
+          <p id="trend-none"><span lang="zh">还没有记录。从现在起，每完成一局都会记下用时，在这里看你有没有变快。</span><span lang="en">Nothing here yet. From now on, the time of every puzzle you solve is kept, so that you can see whether you are getting faster.</span></p>
+          <div id="trend">
+            <label class="trend-choice"><span class="hidden-text"><span lang="zh">难度</span><span lang="en">Level</span></span><select id="trend-level"></select></label>
+            <div>
+              <p class="small"><span lang="zh">最近 5 局平均，不算用过提示的</span><span lang="en">Average of the last 5 without hints</span></p>
+              <p id="trend-recent"></p>
+              <p id="trend-change"></p>
+            </div>
+            <div>
+              <p id="trend-game" class="small"></p>
+              <div id="trend-chart"></div>
+              <input id="trend-pick" type="range" min="0" step="1" class="hidden-text" />
+              <p id="trend-legend" class="small"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle class="chart-dot hinted" cx="6" cy="6" r="4"/></svg> <span lang="zh">用过提示</span><span lang="en">With hints</span></p>
+            </div>
+            <table><tbody id="trend-games"></tbody></table>
+          </div>
+        </section>
+        <section id="stats-achievements" hidden>
+          <p id="achievement-count" class="small"></p>
+          <ul id="achievement-list"></ul>
+        </section>
+        <div id="stats-end"><button><span lang="zh">关闭</span><span lang="en">Close</span></button></div>
+      </form>
+    </dialog>
+
+    <dialog id="share-dialog" aria-labelledby="share-title">
+      <form method="dialog">
+        <h2 id="share-title"><span lang="zh">分享图片</span><span lang="en">Share an image</span></h2>
+        <img id="share-image" alt="" width="1080" height="1350" />
+        <button id="share-send" type="button" class="primary"><span lang="zh">分享</span><span lang="en">Share</span></button>
+        <div class="row-of-any">
+          <button id="share-save" type="button"><span lang="zh">保存图片</span><span lang="en">Save image</span></button>
+          <button id="share-copy" type="button"><span lang="zh">复制图片</span><span lang="en">Copy image</span></button>
+        </div>
+        <button id="share-link" type="button"></button>
+        <p id="share-status" class="small" role="status"></p>
         <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
       </form>
     </dialog>

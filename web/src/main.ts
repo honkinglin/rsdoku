@@ -1,51 +1,17 @@
 import "@fontsource/atkinson-hyperlegible/latin-400.css";
 import "@fontsource/atkinson-hyperlegible/latin-700.css";
 import "./style.css";
-import { today } from "./daily";
+import { award } from "./awards";
 import { element } from "./dom";
 import { pick, switchLanguage } from "./language";
-import { CATEGORIES, LEVELS, LEVEL_ORDER } from "./levels";
 import { siteUrl } from "./links";
-import { type Category, currentStreak, formatTime } from "./stats";
-import { readStats } from "./storage";
 import { isDark, startTheme, switchTheme } from "./theme";
 import { countVisits } from "./visits";
-
-const statsDialog = element<HTMLDialogElement>("stats-dialog");
-
-function showStats() {
-  const stats = readStats();
-  const { tallies, streak } = stats;
-  const rows: [name: string, category: Category][] = [
-    ...LEVEL_ORDER.map((level): [string, Category] => [pick(...LEVELS[level]), CATEGORIES[level]]),
-    [pick("每日一题", "Daily puzzle"), "daily"],
-  ];
-  element("stats-rows").replaceChildren(
-    ...rows.map(([name, category]) => {
-      const { solved, best } = tallies[category];
-      const row = document.createElement("tr");
-      const heading = document.createElement("th");
-      heading.scope = "row";
-      heading.textContent = name;
-      row.append(heading);
-      for (const value of [String(solved), best === undefined ? "–" : formatTime(best)]) {
-        row.insertCell().textContent = value;
-      }
-      return row;
-    }),
-  );
-  const days = currentStreak(stats, today());
-  element("streak").textContent = pick(
-    `每日一题连续 ${days} 天，最长 ${streak.longest} 天。`,
-    `Daily puzzles in a row: ${days}. Longest: ${streak.longest}.`,
-  );
-  statsDialog.showModal();
-}
 
 /** Names the buttons at the top, which only show icons. */
 function nameButtons() {
   const labels: [id: string, label: string][] = [
-    ["stats", pick("战绩", "Statistics")],
+    ["stats", pick("战绩和成就", "Statistics and achievements")],
     ["language", pick("Switch to English", "切换到中文")],
     ["theme", isDark() ? pick("切换到浅色", "Use light colors") : pick("切换到深色", "Use dark colors")],
     ["github", pick("GitHub 仓库", "Source code on GitHub")],
@@ -66,8 +32,12 @@ function openPage() {
 
 async function main() {
   startTheme(nameButtons);
+  // For what was done before there were achievements, so without a fuss.
+  award("");
   nameButtons();
-  element("stats").addEventListener("click", showStats);
+  element("stats").addEventListener("click", async () => {
+    (await import("./progress")).openProgress();
+  });
   element("save-backup").addEventListener("click", async () => {
     await (await import("./backup")).saveBackup();
   });

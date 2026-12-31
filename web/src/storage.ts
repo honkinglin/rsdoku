@@ -1,5 +1,7 @@
 import { Game } from "../wasm/rsdoku_wasm.js";
 import { isDate } from "./dates";
+import { type Earned, parseEarned } from "./achievements";
+import { type GameRecord, mergeRecords, parseRecords } from "./records";
 import { type Stats, parseStats } from "./stats";
 
 /** Games that are kept apart, so that none replaces another: today's puzzle, one
@@ -29,6 +31,8 @@ const KEYS: Record<Slot, string> = {
 };
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
+const RECORDS_KEY = "rsdoku.records";
+const EARNED_KEY = "rsdoku.achievements";
 const LEARNED_KEY = "rsdoku.learned";
 const SOLVER_KEY = "rsdoku.solver";
 const SOLVER_STEP_KEY = "rsdoku.solver-step";
@@ -132,6 +136,39 @@ export function readStats(): Stats {
 export function storeStats(stats: Stats) {
   try {
     localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // The player has already been told that saving does not work.
+  }
+}
+
+/** The games that were solved, oldest first. */
+export function readRecords(): GameRecord[] {
+  try {
+    return parseRecords(localStorage.getItem(RECORDS_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function storeRecords(records: GameRecord[]) {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(mergeRecords(readRecords(), records)));
+  } catch {
+    // The player has already been told that saving does not work.
+  }
+}
+
+export function readEarned(): Earned {
+  try {
+    return parseEarned(localStorage.getItem(EARNED_KEY));
+  } catch {
+    return {};
+  }
+}
+
+export function storeEarned(earned: Earned) {
+  try {
+    localStorage.setItem(EARNED_KEY, JSON.stringify(earned));
   } catch {
     // The player has already been told that saving does not work.
   }

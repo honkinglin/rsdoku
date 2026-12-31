@@ -4,6 +4,10 @@ import { isDate } from "./dates";
 import { element, onChoice } from "./dom";
 import { pick } from "./language";
 import { readPuzzle } from "./puzzle-text";
+import { type Earned, mergeEarned, parseEarned } from "./achievements";
+import { award } from "./awards";
+import { canShareFile, download } from "./files";
+import { type GameRecord, parseRecords } from "./records";
 import { type Settings, parseSettings, readSettings, storeSettings } from "./settings";
 import { type Stats, mergeStats, parseStats } from "./stats";
 import {
@@ -11,11 +15,15 @@ import {
   type Slot,
   isUnfinished,
   learnedLessons,
+  readEarned,
+  readRecords,
   readSession,
   readStats,
   restore,
   store,
+  storeEarned,
   storeLearned,
+  storeRecords,
   storeStats,
   storeTypedPuzzle,
   storedText,
@@ -33,6 +41,8 @@ interface Backup {
   date: string;
   games: Session[];
   stats: Stats;
+  records: GameRecord[];
+  earned: Earned;
   learned: string[];
   /** Missing if the backup has none, so that the ones here stay. */
   settings?: Settings;
@@ -72,6 +82,8 @@ export async function saveBackup() {
     date: today(),
     games,
     stats: readStats(),
+    records: readRecords(),
+    achievements: readEarned(),
     learned: [...learnedLessons()],
     settings: readSettings(),
     solver: typedPuzzle(),
@@ -79,7 +91,7 @@ export async function saveBackup() {
   const name = `rsdoku-${backup.date}.json`;
   const file = new File([JSON.stringify(backup)], name, { type: "application/json" });
   // On phones, that is the way to keep a file or send it to another device.
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+  if (matchMedia("(pointer: coarse)").matches && canShareFile(file)) {
     try {
       await navigator.share({ files: [file] });
       return;
@@ -88,12 +100,7 @@ export async function saveBackup() {
       // Fall back to downloading.
     }
   }
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  // Some browsers start the download a little later.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  download(file);
 }
 
 /** Reads a file and asks before restoring it. */
@@ -149,6 +156,8 @@ function parse(text: string): Backup | null {
     date: isDate(saved.date) ? saved.date : "",
     games: games.filter((game) => typeof game === "object"),
     stats: parseStats(JSON.stringify(saved.stats ?? null)),
+    records: parseRecords(JSON.stringify(saved.records ?? [])),
+    earned: parseEarned(JSON.stringify(saved.achievements ?? {})),
     learned: Array.isArray(saved.learned)
       ? saved.learned.filter((id: unknown) => typeof id === "string").slice(0, 100)
       : [],
@@ -173,10 +182,14 @@ function countDigits({ game }: Session): number {
   return game.digits().filter(Boolean).length;
 }
 
-function apply({ games, stats, learned, settings, solver }: Backup) {
+function apply({ games, stats, records, earned, learned, settings, solver }: Backup) {
   for (const game of games) if (replaces(game)) store(game);
   storeStats(mergeStats(readStats(), stats));
+  storeRecords(records);
+  storeEarned(mergeEarned(readEarned(), earned));
   for (const id of learned) storeLearned(id);
+  // Both halves together may be enough for more.
+  award();
   if (settings) storeSettings(settings);
   if (solver && !typedPuzzle()) storeTypedPuzzle(solver);
 }

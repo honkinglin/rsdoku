@@ -1,8 +1,10 @@
 import init from "../wasm/rsdoku_wasm.js";
+import { award } from "./awards";
 import { rulesBoards, techniqueBoards } from "./boards";
 import { LESSONS } from "./curriculum";
 import { element } from "./dom";
 import { pick } from "./language";
+import { announce } from "./toast";
 import { learnedLessons, storeLearned } from "./storage";
 
 /** The page itself is there from the start, see pages.ts. Only the boards and
@@ -14,6 +16,7 @@ export async function start() {
   const onDone = () => {
     storeLearned(lesson.id);
     showProgress();
+    announce(award());
   };
   showProgress();
   // There is nothing to practice in this one.

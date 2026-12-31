@@ -9,6 +9,7 @@ import { element, onChoice } from "./dom";
 import {
   buildGrid,
   drawChain,
+  drawDiagonals,
   followArrow,
   hintNotes,
   isAlternate,
@@ -16,12 +17,13 @@ import {
   noteElement,
   setDigit,
 } from "./grid";
-import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
+import { digitsIn, explain, nameCell, nameTechnique, unitContains, unitsAt } from "./hint";
 import { pick } from "./language";
 import { NAMES, SKILLS, type SkillName, lessonFor, slug } from "./lesson-names";
-import { CATEGORIES, LEVELS } from "./levels";
+import { LEVELS, LEVEL_ORDER, categoryOf, nameLevel } from "./levels";
 import { lessonUrl, localizeLinks, siteUrl } from "./links";
 import { pop, shake, sweep } from "./motion";
+import { diagonalsAt } from "./puzzle-text";
 import { review } from "./review";
 import { SETTINGS_KEY, type Settings, readSettings, storeSettings } from "./settings";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
@@ -68,7 +70,7 @@ const hintNext = element<HTMLButtonElement>("hint-next");
 const levels = element("levels");
 const winDialog = element<HTMLDialogElement>("win-dialog");
 const replaceDialog = element<HTMLDialogElement>("replace-dialog");
-const skillDialog = element<HTMLDialogElement>("skill-dialog");
+const modesDialog = element<HTMLDialogElement>("modes-dialog");
 const settingsDialog = element<HTMLDialogElement>("settings-dialog");
 
 const settings = readSettings();
@@ -226,8 +228,7 @@ function animateMove(before: ArrayLike<number>, win: Win | null) {
     if (win) setTimeout(() => isStillHere() && showWin(win), time);
     return;
   }
-  const finished = Array.from({ length: 27 }, (_, unit) => unit)
-    .filter((unit) => unitContains(unit, selected))
+  const finished = unitsAt(selected, session.game.isDiagonal())
     .map((unit) => all.filter((index) => unitContains(unit, index)))
     .filter((unit) => new Set(unit.map((index) => digits[index]).filter(Boolean)).size === 9);
   sweep(cells, [...new Set(finished.flat())], selected);
@@ -248,7 +249,7 @@ function countWin(): Win | null {
   const { game, slot, seconds, hinted = false, date } = session;
   if (!game.isSolved() || session.counted) return null;
   session.counted = true;
-  const category = date ? "daily" : CATEGORIES[difficulty];
+  const category = date ? "daily" : categoryOf(difficulty, game.isDiagonal());
   const late = slot === "past";
   const stats = readStats();
   // A daily puzzle only counts the first time.
@@ -275,7 +276,7 @@ function showWin({ isRecord, best, days, earned }: Win) {
   time.textContent = formatTime(seconds ?? 0);
   element("win-level").textContent = date
     ? pick("每日一题 ", "Daily puzzle, ") + nameDate(date)
-    : pick(...LEVELS[difficulty]);
+    : pick(...nameLevel(difficulty, session.game.isDiagonal()));
 
   const news: string[] = [];
   if (isRecord) news.push(pick("新纪录！", "A new best!"));
@@ -288,6 +289,7 @@ function showWin({ isRecord, best, days, earned }: Win) {
     daily: pick("去玩经典数独", "Play classic Sudoku"),
     past: pick("再挑一天", "Choose another day"),
     skill: pick("再练一局", "Practice again"),
+    diagonal: pick("再来一局", "Play another"),
   }[slot];
   element("win-earned").replaceChildren(
     ...earned.map(({ badge, title }) => {
@@ -330,14 +332,19 @@ function onWinChoice(choice: string) {
   if (choice === "again" && session.slot === "daily") location.hash = "#play";
   else if (choice === "again" && session.slot === "past") openCalendar(session.date);
   else if (choice === "again" && session.slot === "skill") void newSkill(currentSkill());
-  else if (choice === "again") openNew(difficulty);
+  else if (choice === "again") openNew(difficulty, "", isDiagonal() ? "diagonal" : "free");
   else if (choice === "share") void shareResult();
 }
 
 /** Offers an image of how the game went, which does not show the solution. */
 async function shareResult() {
   const { game, seconds, hinted = false, date } = session;
-  const level = date ? pick("每日一题 ", "Daily puzzle, ") + nameDate(date) : pick(`${LEVELS[difficulty][0]}数独`, `${LEVELS[difficulty][1]} Sudoku`);
+  const [chinese, english] = LEVELS[difficulty];
+  const level = date
+    ? pick("每日一题 ", "Daily puzzle, ") + nameDate(date)
+    : isDiagonal()
+      ? pick(`${chinese}对角线数独`, `${english} diagonal Sudoku`)
+      : pick(`${chinese}数独`, `${english} Sudoku`);
   const link = linkTo(game);
   const [{ drawResult }, { openImage }] = await Promise.all([import("./card"), import("./share-image")]);
   const canvas = await drawResult({ puzzle: game.puzzle(), level, seconds, hinted });
@@ -394,20 +401,28 @@ function open(next: Session, message = "") {
   if (message) status.textContent = message;
 }
 
-function openNew(level: Difficulty, message?: string) {
+/** Where the games are that anyone can start at any level. */
+type OpenSlot = "free" | "diagonal";
+
+const isDiagonal = () => session.slot === "diagonal";
+
+function openNew(level: Difficulty, message?: string, slot: OpenSlot = "free") {
   const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
-  open({ slot: "free", game: Game.generate(seed, level), seconds: 0 }, message);
+  const game = slot === "diagonal" ? Game.generateDiagonal(seed, level) : Game.generate(seed, level);
+  open({ slot, game, seconds: 0 }, message);
 }
 
-function openFree() {
+/** Goes on with a stored game, or starts one if there is none. */
+function openStored(slot: OpenSlot, level = Difficulty.Easy) {
   if (session) storeTime(session);
-  const saved = restore("free");
+  const saved = restore(slot);
   if (typeof saved === "object") open(saved);
-  else if (saved === "none") openNew(Difficulty.Easy);
+  else if (saved === "none") openNew(level, "", slot);
   else {
     openNew(
-      Difficulty.Easy,
+      level,
       pick("上次的进度读不出来，已开始新的一局", "Your last game could not be read. This is a new one."),
+      slot,
     );
   }
 }
@@ -491,7 +506,7 @@ async function newSkill(name: SkillName) {
     next = await skillPuzzle(name);
   } catch {
     // The list of puzzles did not arrive.
-    if (!session) openFree();
+    if (!session) openStored("free");
     status.textContent = pick("题目没有加载出来，检查网络后再试", "The puzzle did not load. Check your connection and try again.");
     return;
   }
@@ -505,7 +520,14 @@ async function newSkill(name: SkillName) {
   markPage();
 }
 
-function chooseSkill() {
+function chooseMode() {
+  const levels = LEVEL_ORDER.map((level) => {
+    const button = document.createElement("button");
+    button.value = `diagonal-${level}`;
+    button.textContent = pick(...LEVELS[level]);
+    return button;
+  });
+  element("diagonal-levels").replaceChildren(...levels);
   const names = SKILLS.map((name) => {
     const button = document.createElement("button");
     button.value = name;
@@ -513,10 +535,15 @@ function chooseSkill() {
     return button;
   });
   element("skill-list").replaceChildren(...names);
-  skillDialog.showModal();
+  modesDialog.showModal();
 }
 
-function onSkillChoice(choice: string) {
+function onModeChoice(choice: string) {
+  const [, level] = choice.match(/^diagonal-(\d)$/) ?? [];
+  if (level) {
+    startLevel(Number(level), "diagonal");
+    return;
+  }
   const name = SKILLS.find((skill) => skill === choice);
   if (!name) return;
   if (session.slot === "skill" && currentSkill() === name) startSkill();
@@ -537,6 +564,7 @@ function startSkill() {
 function hashOf({ slot, date }: Session): string {
   if (slot === "daily") return "#daily";
   if (slot === "past") return `#daily/${date}`;
+  if (slot === "diagonal") return "#diagonal";
   return slot === "skill" ? `#skill/${slug(currentSkill())}` : "#play";
 }
 
@@ -555,7 +583,9 @@ function pickDay(date: string) {
 function openLink() {
   const linked = takeLinkedPuzzle();
   if (linked === "none") return;
-  if (session?.slot !== "free") openFree();
+  const slot = linked !== "invalid" && linked.isDiagonal() ? "diagonal" : "free";
+  if (session?.slot !== slot) openStored(slot);
+  if (slot === "diagonal") history.replaceState(null, "", "#diagonal");
   if (linked === "invalid") {
     status.textContent = pick(
       "分享链接里的题目不完整或有误，打不开",
@@ -565,22 +595,26 @@ function openLink() {
     linked.free();
   } else {
     askToReplace(pick("打开分享的题目？", "Open the shared puzzle?"), pick("打开", "Open"), () =>
-      open({ slot: "free", game: linked, seconds: 0 }),
+      open({ slot, game: linked, seconds: 0 }),
     );
   }
 }
 
-function startLevel(level: Difficulty) {
-  if (session.slot === "skill") {
-    openFree();
-    history.replaceState(null, "", "#play");
+function startLevel(level: Difficulty, slot: OpenSlot = "free") {
+  if (session.slot !== slot) {
+    openStored(slot, level);
+    if (slot === "diagonal") location.hash = hashOf(session);
+    else history.replaceState(null, "", hashOf(session));
     // Go on with the game from before, if that is what was asked for.
     if (difficulty === level && !session.game.isSolved()) return;
   }
+  const [chinese, english] = LEVELS[level];
   askToReplace(
-    pick(`开始新的${LEVELS[level][0]}题？`, `Start a new ${LEVELS[level][1].toLowerCase()} game?`),
+    slot === "diagonal"
+      ? pick(`开始新的${chinese}对角线题？`, `Start a new ${english.toLowerCase()} diagonal game?`)
+      : pick(`开始新的${chinese}题？`, `Start a new ${english.toLowerCase()} game?`),
     pick("开始", "Start"),
-    () => openNew(level),
+    () => openNew(level, "", slot),
   );
 }
 
@@ -613,7 +647,10 @@ async function route() {
   const page = name === "daily" ? "daily" : "play";
   const skill = name === "skill" ? SKILLS.find((skill) => slug(skill) === detail) : undefined;
   if (skill) await openSkill(skill);
-  else if (page === "play" && session?.slot !== "free") openFree();
+  else if (page === "play") {
+    const slot = name === "diagonal" ? "diagonal" : "free";
+    if (session?.slot !== slot) openStored(slot);
+  }
   if (page === "daily" && isDate(detail) && detail >= FIRST_DAY && detail < today()) openPast(detail);
   else if (page === "daily" && session?.slot !== "daily") openDaily();
   markPage();
@@ -747,10 +784,10 @@ function render() {
   if (mode !== "colors" && digits.filter((digit) => digit === chosen).length >= 9) chosen = null;
   const chosenDigit = mode === "colors" ? null : chosen;
   const current = chosenDigit ?? digits[selected];
-  const near = Array.from({ length: 27 }, (_, unit) => unit).filter((unit) =>
-    unitContains(unit, selected),
-  );
+  const near = unitsAt(selected, isDiagonal());
 
+  board.setAttribute("aria-label", isDiagonal() ? pick("对角线数独棋盘", "Diagonal Sudoku board") : pick("数独棋盘", "Sudoku board"));
+  drawDiagonals(board, isDiagonal());
   drawChain(board, step);
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
@@ -820,17 +857,30 @@ function render() {
 function renderHead(date: string | undefined) {
   levels.hidden = !!date;
   const isSkill = session.slot === "skill";
+  const isMode = isSkill || isDiagonal();
   for (const button of levels.querySelectorAll("button")) {
-    const isCurrent = button.id === "skill" ? isSkill : !isSkill && Number(button.value) === difficulty;
+    const isCurrent = button.id === "modes" ? isMode : !isMode && Number(button.value) === difficulty;
     button.setAttribute("aria-pressed", String(!date && isCurrent));
   }
-  const note = element<HTMLAnchorElement>("skill-note");
-  note.hidden = !isSkill;
-  element("invite").hidden = isSkill;
+  const note = element<HTMLAnchorElement>("mode-note");
+  note.hidden = !isMode;
+  element("invite").hidden = isMode;
   if (isSkill) {
     const name = currentSkill();
     note.href = lessonUrl(slug(name));
-    element("skill-note-title").textContent = pick(`这局练“${NAMES[name][0]}”`, `Practicing: ${NAMES[name][1]}`);
+    element("mode-note-title").textContent = pick(`这局练“${NAMES[name][0]}”`, `Practicing: ${NAMES[name][1]}`);
+    element("mode-note-text").textContent = pick(
+      "至少有一步只有它能解开。忘了怎么用？看看课程。",
+      "At least one step takes it. Not sure how it works? See the lesson.",
+    );
+  } else if (isDiagonal()) {
+    const [chinese, english] = LEVELS[difficulty];
+    note.href = lessonUrl("diagonal");
+    element("mode-note-title").textContent = pick(`对角线数独（${chinese}）`, `Diagonal Sudoku (${english.toLowerCase()})`);
+    element("mode-note-text").textContent = pick(
+      "两条长对角线上，1 到 9 也各出现一次。第一次玩？看看讲解。",
+      "Both long diagonals have each digit once, too. New to this? See the lesson.",
+    );
   }
   element("new").hidden = !!date;
   element("calendar").hidden = !date;
@@ -860,7 +910,7 @@ function renderHintPanel() {
   element<HTMLAnchorElement>("hint-learn").href = lessonUrl(lessonFor(step.technique));
   element("hint-count").textContent =
     steps.length > 1 ? pick(`第 ${index + 1}/${steps.length} 步`, `Step ${index + 1} of ${steps.length}`) : "";
-  element("hint-text").textContent = explain(step, index === 0);
+  element("hint-text").textContent = explain(step, index === 0, isDiagonal());
   hintNext.textContent = isLast ? pick("填上 ", "Fill in ") + digitsIn(step.digits).join("") : pick("下一步", "Next step");
 }
 
@@ -876,6 +926,7 @@ function describe(
   if (digit !== 0) parts.push(String(digit));
   else if (marks.length > 0) parts.push(pick("笔记 ", "notes ") + marks.join(" "));
   else parts.push(pick("空", "empty"));
+  if (isDiagonal() && diagonalsAt(index).length > 0) parts.push(pick("对角线上", "on a diagonal"));
   if (given) parts.push(pick("题目", "given"));
   if (conflict) parts.push(pick("有冲突", "wrong"));
   const colorName = COLORS[color - 1];
@@ -978,7 +1029,6 @@ function startSettings() {
 /** Sets the text that is not in the page in both languages. */
 export function applyLanguage() {
   document.title = pick("数独在线玩，带教程和提示 | rsdoku", "Play Sudoku, with lessons and hints | rsdoku");
-  board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
   keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
   palette.setAttribute("aria-label", pick("颜色", "Colors"));
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
@@ -1005,9 +1055,9 @@ export async function start() {
   element("share").addEventListener("click", sharePuzzle);
   element("erase").addEventListener("click", erase);
   element("new").addEventListener("click", () =>
-    session.slot === "skill" ? startSkill() : startLevel(difficulty),
+    session.slot === "skill" ? startSkill() : startLevel(difficulty, isDiagonal() ? "diagonal" : "free"),
   );
-  element("skill").addEventListener("click", chooseSkill);
+  element("modes").addEventListener("click", chooseMode);
   element("today").addEventListener("click", openToday);
   element("calendar").addEventListener("click", () => openCalendar(session.date));
   startCalendar(pickDay);
@@ -1016,7 +1066,7 @@ export async function start() {
     button.addEventListener("click", () => startLevel(Number(button.value)));
   }
   onChoice(winDialog, onWinChoice);
-  onChoice(skillDialog, onSkillChoice);
+  onChoice(modesDialog, onModeChoice);
   onChoice(replaceDialog, onReplaceChoice);
   window.addEventListener("hashchange", () => void route());
   setInterval(tick, 500);

@@ -4,7 +4,7 @@ import { badgeImage } from "./badge";
 import { dayOf, nameDate, today } from "./daily";
 import { element } from "./dom";
 import { pick } from "./language";
-import { CATEGORIES, LEVELS, LEVEL_ORDER } from "./levels";
+import { LEVEL_ORDER, categoryOf, nameLevel } from "./levels";
 import { siteUrl } from "./links";
 import { COMPARED, type GameRecord, compareTimes } from "./records";
 import { type Category, currentStreak, formatTime } from "./stats";
@@ -48,7 +48,9 @@ function openTab(name: string) {
 
 function categoryNames(): [Category, string][] {
   return [
-    ...LEVEL_ORDER.map((level): [Category, string] => [CATEGORIES[level], pick(...LEVELS[level])]),
+    ...[false, true].flatMap((isDiagonal) =>
+      LEVEL_ORDER.map((level): [Category, string] => [categoryOf(level, isDiagonal), pick(...nameLevel(level, isDiagonal))]),
+    ),
     ["daily", pick("每日一题", "Daily puzzle")],
   ];
 }
@@ -56,8 +58,10 @@ function categoryNames(): [Category, string][] {
 function showOverview() {
   const stats = readStats();
   element("stats-rows").replaceChildren(
-    ...categoryNames().map(([category, name]) => {
+    ...categoryNames().flatMap(([category, name]) => {
       const { solved, best } = stats.tallies[category];
+      // Those who do not play them need not see five more rows.
+      if (category.startsWith("diagonal") && solved === 0) return [];
       const row = document.createElement("tr");
       const heading = document.createElement("th");
       heading.scope = "row";

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, DisableFocusChange, EnableFocusChange, Event, KeyEventKind};
 use ratatui::crossterm::execute;
-use rsdoku_core::{Difficulty, Game};
+use rsdoku_core::{Difficulty, Game, Rules};
 
 use crate::app::{Action, App, Panel};
 use crate::lang::Lang;
@@ -31,6 +31,7 @@ const HELP_CHINESE: &str = "\
 用法：rsdoku [选项] [题目]
 
 题目可以是网页版的分享链接，也可以是 81 个数字，空格写 0。
+对角线数独在最前面加一个 X。
 
 选项：
   -d, --daily        打开今天的每日一题，和网页版是同一道
@@ -48,7 +49,7 @@ Sudoku in the terminal, with hints that explain their reasoning.
 Usage: rsdoku [options] [puzzle]
 
 The puzzle can be a link from the web version, or 81 digits with 0 for empty
-cells.
+cells. An X before them stands for diagonal Sudoku.
 
 Options:
   -d, --daily            Open today's puzzle, the same as in the browser
@@ -260,7 +261,7 @@ impl Saves {
         }
         // Read again each time, as another window may have changed them.
         let mut stats = self.stats.load()?;
-        let is_record = stats.add_win(app.difficulty, app.details);
+        let is_record = stats.add_win(app.game.givens().rules(), app.difficulty, app.details);
         self.stats.store(&stats)?;
         app.details.counted = true;
 
@@ -308,7 +309,7 @@ impl Saves {
                 .to_owned(),
             Saved::Damaged(kept) => damage_report(&kept, lang),
         };
-        let game = puzzle::random(Difficulty::Easy)?;
+        let game = puzzle::random(Rules::Classic, Difficulty::Easy)?;
         let mut app = App::new(game, Details::new_game(), lang);
         app.message = message;
         Ok(app)
@@ -388,8 +389,8 @@ fn run(terminal: &mut DefaultTerminal, mut app: App, saves: &Saves) -> Result<()
             Action::Quit => {
                 return stored.map_err(|error| store_problem(&error, lang).into());
             }
-            Action::NewGame(difficulty) => {
-                app.start(puzzle::random(difficulty)?, Details::new_game());
+            Action::NewGame(rules, difficulty) => {
+                app.start(puzzle::random(rules, difficulty)?, Details::new_game());
             }
             Action::Daily => app = saves.open_daily(lang)?,
             Action::Back => app = saves.open_free(lang)?,

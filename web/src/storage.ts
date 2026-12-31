@@ -6,8 +6,9 @@ import { type GameRecord, mergeRecords, parseRecords } from "./records";
 import { type Stats, parseStats } from "./stats";
 
 /** Games that are kept apart, so that none replaces another: today's puzzle, one
-    from an earlier day, one to practice a technique, and any other. */
-export type Slot = "free" | "daily" | "past" | "skill";
+    from an earlier day, one to practice a technique, one in which the
+    diagonals count, and any other. */
+export type Slot = "free" | "daily" | "past" | "skill" | "diagonal";
 
 export interface Session {
   slot: Slot;
@@ -31,6 +32,7 @@ export const GAME_KEYS: Record<Slot, string> = {
   daily: "rsdoku.daily",
   past: "rsdoku.past",
   skill: "rsdoku.skill",
+  diagonal: "rsdoku.diagonal",
 };
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
@@ -112,6 +114,7 @@ export function readSession(slot: Slot, text: unknown): Session | "none" | "unre
     const isDaily = slot === "daily" || slot === "past";
     if (isDaily && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
+    if (game.isDiagonal() !== (slot === "diagonal")) return "unreadable";
     const untouched = !game.canUndo() && !game.canRedo();
     return {
       slot,
@@ -136,8 +139,8 @@ export function isUnfinished({ game }: Session): boolean {
 /** The slot played most recently. */
 export function lastSlot(): Slot {
   try {
-    const slot = localStorage.getItem(LAST_SLOT_KEY);
-    return slot === "daily" || slot === "past" || slot === "skill" ? slot : "free";
+    const slot = localStorage.getItem(LAST_SLOT_KEY) ?? "";
+    return Object.hasOwn(GAME_KEYS, slot) ? (slot as Slot) : "free";
   } catch {
     return "free";
   }

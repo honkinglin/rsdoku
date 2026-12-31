@@ -158,14 +158,15 @@ impl Game {
     }
 
     /// Writes a digit, replacing any digit or notes in the cell. Also removes
-    /// the digit from the notes in the same row, column and box.
+    /// the digit from the notes in the cells that share a row, column, box or
+    /// other unit with it.
     pub fn place(&mut self, pos: Position, digit: Digit) -> Result<(), MoveError> {
         let cell = Cell {
             digit: Some(digit),
             notes: DigitSet::EMPTY,
         };
         let mut changes = vec![(pos, cell)];
-        for peer in pos.peers() {
+        for peer in self.board.rules().peers(pos) {
             let mut cell = self.cell(peer);
             if cell.notes.contains(digit) {
                 cell.notes.remove(digit);

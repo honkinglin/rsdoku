@@ -16,6 +16,7 @@ test("records survive being saved, and damage", () => {
     { at: 2, category: "daily", seconds: 90, hinted: true, date: "2028-03-01" },
     { at: 3, category: "master", best: true, seconds: 5, skill: "XyChain" },
     { at: 4, category: "hard" },
+    { at: 5, category: "diagonal-hard", seconds: 7 },
   ];
   assert.deepEqual(parseRecords(JSON.stringify(records)), records);
   const damaged = [null, 5, {}, { at: "x", category: "easy" }, { at: 1, category: "none" }, { at: 1e300, category: "easy" }];
@@ -59,6 +60,10 @@ test("achievements are earned when they are due", () => {
   assert.deepEqual(idsFor({ stats: hinted }), ["first"]);
   addWin(hinted, { category: "master", seconds: 60, hinted: false });
   assert.deepEqual(idsFor({ stats: hinted }), ["first", "solo", "master"]);
+
+  const diagonal = noStats();
+  addWin(diagonal, { category: "diagonal-hard", seconds: 60, hinted: false });
+  assert.deepEqual(idsFor({ stats: diagonal }), ["first", "solo", "hard", "diagonal"]);
 
   const streak = noStats();
   for (let day = 1; day <= 6; day += 1) addWin(streak, { category: "daily", hinted: true, date: `2028-03-0${day}` });

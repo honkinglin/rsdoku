@@ -2,9 +2,12 @@ use std::ops::RangeInclusive;
 
 use crate::rng::Rng;
 use crate::solver::{has_unique_solution, random_solution, solve};
-use crate::{Board, Position, Technique, rate};
+use crate::{Board, Position, Rules, Technique, rate};
 
 /// How hard a generated puzzle is, by the reasoning it takes to solve.
+///
+/// The clue counts are those of [classic](Rules::Classic) puzzles; see
+/// [`clues`](Self::clues) for others.
 ///
 /// No puzzle needs guessing: [`next_placement`](crate::next_placement) can
 /// explain every move.
@@ -33,13 +36,20 @@ impl Difficulty {
     ];
 
     /// The exact number of clues in puzzles of this difficulty.
-    pub const fn clues(self) -> usize {
-        match self {
-            Self::Easy => 40,
-            Self::Normal => 32,
-            Self::Hard => 28,
-            Self::Expert => 26,
-            Self::Master => 25,
+    pub const fn clues(self, rules: Rules) -> usize {
+        match (rules, self) {
+            (Rules::Classic, Self::Easy) => 40,
+            (Rules::Classic, Self::Normal) => 32,
+            (Rules::Classic, Self::Hard) => 28,
+            (Rules::Classic, Self::Expert) => 26,
+            (Rules::Classic, Self::Master) => 25,
+            // The diagonals give a lot away, so with as many clues it would
+            // take long to find a puzzle that needs more than hidden singles.
+            (Rules::Diagonal, Self::Easy) => 36,
+            (Rules::Diagonal, Self::Normal) => 26,
+            (Rules::Diagonal, Self::Hard) => 26,
+            (Rules::Diagonal, Self::Expert) => 25,
+            (Rules::Diagonal, Self::Master) => 24,
         }
     }
 
@@ -76,12 +86,17 @@ impl Puzzle {
     /// Generates a puzzle. The same seed and difficulty always give the same
     /// puzzle, on every platform.
     pub fn generate(seed: u64, difficulty: Difficulty) -> Self {
+        Self::generate_with(Rules::Classic, seed, difficulty)
+    }
+
+    /// Like [`generate`](Self::generate), with other rules.
+    pub fn generate_with(rules: Rules, seed: u64, difficulty: Difficulty) -> Self {
         let mut rng = Rng::new(seed);
         // Digging can get stuck above the target clue count, or give a puzzle
         // of another difficulty. Then start over from a fresh solution.
         loop {
-            let solution = random_solution(&mut rng);
-            let Some(givens) = dig(solution, difficulty.clues(), &mut rng) else {
+            let solution = random_solution(rules, &mut rng);
+            let Some(givens) = dig(solution, difficulty.clues(rules), &mut rng) else {
                 continue;
             };
             if rate(&givens).is_some_and(|rating| difficulty.techniques().contains(&rating)) {

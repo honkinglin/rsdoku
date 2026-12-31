@@ -2,7 +2,7 @@
 import { isDate } from "./dates.ts";
 import { type Bilingual, SKILLS, slug } from "./lesson-names.ts";
 import type { GameRecord } from "./records.ts";
-import type { Category, Stats } from "./stats.ts";
+import { ALL_CATEGORIES, type Category, type Stats } from "./stats.ts";
 
 /** What the player has done, which decides on the achievements. */
 export interface Deeds {
@@ -25,7 +25,7 @@ export interface Achievement {
 
 const BASICS = ["rules", "start", "hidden-single", "naked-single"];
 /** The same as in the curriculum, which is too long to load with the game. */
-export const LESSON_IDS = ["rules", "start", ...SKILLS.map(slug)];
+export const LESSON_IDS = ["rules", "start", ...SKILLS.map(slug), "diagonal"];
 
 const countLessons = (ids: string[]) => ({ lessons }: Deeds) => ids.filter((id) => lessons.has(id)).length;
 /** Only games without hints have a best time. */
@@ -49,7 +49,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     how: ["不用提示完成一局", "Solve a puzzle without hints"],
     badge: "010010010",
     target: 1,
-    progress: solo("easy", "normal", "hard", "expert", "master", "daily"),
+    progress: solo(...ALL_CATEGORIES),
   },
   {
     id: "basics",
@@ -73,7 +73,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     how: ["不用提示完成一局困难题", "Solve a hard puzzle without hints"],
     badge: "100010001",
     target: 1,
-    progress: solo("hard"),
+    progress: solo("hard", "diagonal-hard"),
   },
   {
     id: "expert",
@@ -81,7 +81,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     how: ["不用提示完成一局专家题", "Solve an expert puzzle without hints"],
     badge: "101010101",
     target: 1,
-    progress: solo("expert"),
+    progress: solo("expert", "diagonal-expert"),
   },
   {
     id: "master",
@@ -89,7 +89,16 @@ export const ACHIEVEMENTS: Achievement[] = [
     how: ["不用提示完成一局大师题", "Solve a master puzzle without hints"],
     badge: "111121111",
     target: 1,
-    progress: solo("master"),
+    progress: solo("master", "diagonal-master"),
+  },
+  {
+    id: "diagonal",
+    title: ["斜着想", "Thinking diagonally"],
+    how: ["完成一局对角线数独", "Solve a diagonal Sudoku"],
+    badge: "101020101",
+    target: 1,
+    progress: ({ stats }) =>
+      ALL_CATEGORIES.filter((category) => category.startsWith("diagonal")).reduce((sum, category) => sum + stats.tallies[category].solved, 0),
   },
   {
     id: "week",

@@ -274,7 +274,7 @@ function renderArticle(lesson: Lesson | undefined, pick: Pick, link: (name: stri
             ${words.join("\n            ")}
           </div>
           ${list ? "" : '<div class="boards"></div>'}
-          ${lesson?.example ? `<a class="button whole-game" href="${link(`#skill/${id}`)}">${pick(["做一整局要用到它的题", "Play a whole puzzle that takes it"])}</a>` : ""}
+          ${lesson?.game ? `<a class="button whole-game" href="${link(lesson.game.link)}">${pick(lesson.game.label)}</a>` : ""}
           <nav class="steps">${steps.join("")}</nav>
         </article>
       </div>
@@ -302,6 +302,7 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
               ${button("erase", ["退格", "Erase"])}
               ${button("clear", ["清空", "Clear"])}
             </div>
+            <div class="choices"><label><input id="diagonal" type="checkbox" /> ${pick(["对角线数独：两条对角线也是 1–9", "Diagonal Sudoku: 1–9 on both diagonals, too"])}</label></div>
             <p id="status" role="status"></p>
             <div class="more">
               ${button("solve", ["开始讲解", "Explain the steps"], ' class="primary"')}
@@ -354,6 +355,7 @@ function renderPrint(pick: Pick, link: (name: string) => string): string {
           <div class="choices">
             <label>${pick(["每页题数", "Puzzles on a page"])} <select id="per-page">${options([1, 2, 4, 6], 4)}</select></label>
             <label>${pick(["页数", "Pages of puzzles"])} <select id="page-count">${options([1, 2, 3, 4, 5], 1)}</select></label>
+            <label><input id="diagonal" type="checkbox" /> ${pick(["对角线数独", "Diagonal Sudoku"])}</label>
             <label><input id="with-answers" type="checkbox" checked /> ${pick(["附上答案", "Add the answers"])}</label>
           </div>
           <div class="more">

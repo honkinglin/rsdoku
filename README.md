@@ -40,6 +40,9 @@ hints that explain their reasoning.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+- **Diagonal Sudoku.** Both long diagonals have each digit once, too. It comes in
+  all five levels, under “Modes” in the browser, or with `x` in the new game
+  panel of the terminal.
 - **Practice in whole puzzles.** In the browser, choose a technique and get a
   puzzle that takes it. After a win, see which techniques were needed and have
   the hardest step explained.
@@ -82,7 +85,7 @@ The keys are listed beside the board:
 | `u` / `r` | Undo / redo |
 | `?` | Hint |
 | `t` | Rules and techniques |
-| `g` | New game or daily puzzle |
+| `g` | New game (then `x` for diagonal Sudoku) or daily puzzle |
 | `b` | Best times and streak |
 | `q` | Quit |
 

@@ -7,23 +7,26 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use chrono::NaiveDate;
-use rsdoku_core::Difficulty;
+use rsdoku_core::{Difficulty, Rules};
 
 use crate::save::{self, Details};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
     Level(Difficulty),
+    /// Diagonal Sudoku of any level, so it has no best time.
+    Diagonal,
     Daily,
 }
 
 impl Category {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Level(Difficulty::Easy),
         Self::Level(Difficulty::Normal),
         Self::Level(Difficulty::Hard),
         Self::Level(Difficulty::Expert),
         Self::Level(Difficulty::Master),
+        Self::Diagonal,
         Self::Daily,
     ];
 
@@ -35,6 +38,7 @@ impl Category {
             Self::Level(Difficulty::Hard) => "hard",
             Self::Level(Difficulty::Expert) => "expert",
             Self::Level(Difficulty::Master) => "master",
+            Self::Diagonal => "diagonal",
             Self::Daily => "daily",
         }
     }
@@ -46,7 +50,8 @@ impl Category {
             Self::Level(Difficulty::Hard) => 2,
             Self::Level(Difficulty::Expert) => 3,
             Self::Level(Difficulty::Master) => 4,
-            Self::Daily => 5,
+            Self::Diagonal => 5,
+            Self::Daily => 6,
         }
     }
 }
@@ -68,7 +73,7 @@ struct Streak {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
-    tallies: [Tally; 6],
+    tallies: [Tally; 7],
     streak: Option<Streak>,
 }
 
@@ -78,15 +83,20 @@ impl Stats {
     }
 
     /// Adds a solved game. Returns whether it beat an earlier best time.
-    pub fn add_win(&mut self, difficulty: Difficulty, details: Details) -> bool {
-        let category = details.date.map_or(Category::Level(difficulty), |date| {
+    pub fn add_win(&mut self, rules: Rules, difficulty: Difficulty, details: Details) -> bool {
+        let category = if let Some(date) = details.date {
             self.extend_streak(date);
             Category::Daily
-        });
+        } else if rules == Rules::Diagonal {
+            Category::Diagonal
+        } else {
+            Category::Level(difficulty)
+        };
         let tally = &mut self.tallies[category.index()];
         tally.solved = tally.solved.saturating_add(1);
 
-        let Some(time) = details.time.filter(|_| !details.hinted) else {
+        let counts = !details.hinted && category != Category::Diagonal;
+        let Some(time) = details.time.filter(|_| counts) else {
             return false;
         };
         let time = Duration::from_secs(time.as_secs());
@@ -224,7 +234,7 @@ mod tests {
                 hinted,
                 ..Details::default()
             };
-            let is_record = stats.add_win(Difficulty::Hard, details);
+            let is_record = stats.add_win(Rules::Classic, Difficulty::Hard, details);
             (is_record, stats.tally(HARD).best.map(|best| best.as_secs()))
         };
         assert_eq!(win(Some(90_000), true), (false, None));
@@ -242,17 +252,17 @@ mod tests {
         assert_eq!(stats.current_streak(date("2028-03-05")), 0);
         // Over the end of a year and a leap day.
         for day in ["2027-12-31", "2028-01-01"] {
-            stats.add_win(Difficulty::Normal, daily(day));
+            stats.add_win(Rules::Classic, Difficulty::Normal, daily(day));
         }
         assert_eq!(stats.longest_streak(), 2);
         for day in ["2028-02-28", "2028-02-29", "2028-03-01", "2028-03-01"] {
-            stats.add_win(Difficulty::Normal, daily(day));
+            stats.add_win(Rules::Classic, Difficulty::Normal, daily(day));
         }
         assert_eq!(stats.longest_streak(), 3);
         assert_eq!(stats.current_streak(date("2028-03-01")), 3);
         assert_eq!(stats.current_streak(date("2028-03-02")), 3, "still open");
         assert_eq!(stats.current_streak(date("2028-03-03")), 0);
-        stats.add_win(Difficulty::Normal, daily("2028-03-05"));
+        stats.add_win(Rules::Classic, Difficulty::Normal, daily("2028-03-05"));
         assert_eq!(stats.current_streak(date("2028-03-05")), 1);
         assert_eq!(stats.longest_streak(), 3);
         assert_eq!(stats.tally(Category::Daily).solved, 7);
@@ -264,8 +274,15 @@ mod tests {
         let file = StatsFile::new(folder.path().join("new").join("stats.txt"));
         assert_eq!(file.load().unwrap(), Stats::default());
         let mut stats = Stats::default();
-        stats.add_win(Difficulty::Normal, daily("2028-03-01"));
-        stats.add_win(Difficulty::Easy, Details::default());
+        stats.add_win(Rules::Classic, Difficulty::Normal, daily("2028-03-01"));
+        stats.add_win(Rules::Classic, Difficulty::Easy, Details::default());
+        let details = Details {
+            time: Some(Duration::from_secs(60)),
+            ..Details::default()
+        };
+        stats.add_win(Rules::Diagonal, Difficulty::Easy, details);
+        let diagonal = stats.tally(Category::Diagonal);
+        assert_eq!((diagonal.solved, diagonal.best), (1, None));
         file.store(&stats).unwrap();
         assert_eq!(file.load().unwrap(), stats);
     }

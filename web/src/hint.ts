@@ -1,6 +1,7 @@
 import { type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import { pick } from "./language";
 import { NAMES } from "./lesson-names";
+import { diagonalsAt } from "./puzzle-text";
 
 /** The digits in a bit set, where bit `d - 1` stands for digit `d`. */
 export function digitsIn(bits: number): number[] {
@@ -12,7 +13,12 @@ export function unitContains(unit: number, cell: number): boolean {
   const row = Math.floor(cell / 9);
   const col = cell % 9;
   const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
-  return unit === row || unit === 9 + col || unit === 18 + box;
+  return unit === row || unit === 9 + col || unit === 18 + box || diagonalsAt(cell).includes(unit - 27);
+}
+
+/** The units that a cell is in. */
+export function unitsAt(cell: number, isDiagonal: boolean): number[] {
+  return Array.from({ length: isDiagonal ? 29 : 27 }, (_, unit) => unit).filter((unit) => unitContains(unit, cell));
 }
 
 export function nameCell(cell: number): string {
@@ -23,6 +29,8 @@ export function nameCell(cell: number): string {
 
 export function nameUnit(unit: number | undefined): string {
   if (unit === undefined) return "";
+  if (unit === 27) return pick("左上到右下的对角线", "the diagonal from the top left");
+  if (unit === 28) return pick("右上到左下的对角线", "the diagonal from the top right");
   const kind = Math.floor(unit / 9);
   const number = (unit % 9) + 1;
   return pick(
@@ -43,8 +51,19 @@ function splitDigits(step: HintStep): [pair: number, shared: string] {
 }
 
 /** Explains a step. `isFirst` is false if earlier steps ruled something out. */
-export function explain(step: HintStep, isFirst: boolean): string {
-  return pick(explainInChinese, explainInEnglish)(step, isFirst);
+export function explain(step: HintStep, isFirst: boolean, isDiagonal = false): string {
+  const text = pick(explainInChinese, explainInEnglish)(step, isFirst);
+  return isDiagonal ? nameDiagonals(text) : text;
+}
+
+/** Adds the diagonals to where a text lists the kinds of units. */
+export function nameDiagonals(text: string): string {
+  return text
+    .replaceAll("同行、同列或同宫", "同行、同列、同宫或同对角线")
+    .replaceAll("某一行、列或宫里", "某一行、列、宫或对角线里")
+    .replaceAll("row, column or box", "row, column, box or diagonal")
+    .replaceAll("In the diagonal", "On the diagonal")
+    .replaceAll("in the diagonal", "on the diagonal");
 }
 
 function explainInEnglish(step: HintStep, isFirst: boolean): string {

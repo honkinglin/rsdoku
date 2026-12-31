@@ -1,9 +1,10 @@
 import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import examples from "./examples.json";
-import { buildGrid, drawChain, hintNotes, isAlternate, setDigit } from "./grid";
-import { digitsIn, explain, unitContains } from "./hint";
+import { buildGrid, drawChain, drawDiagonals, hintNotes, isAlternate, setDigit } from "./grid";
+import { digitsIn, explain, unitContains, unitsAt } from "./hint";
 import { pick } from "./language";
 import { buildPractice } from "./practice";
+import { splitPuzzle } from "./puzzle-text";
 
 const SOLVED =
   "659178234728634951314259786187463592542981367936725418891342675473516829265897143";
@@ -24,17 +25,29 @@ export function rulesBoards(onDone: () => void): HTMLElement[] {
   return [diagram, buildPractice(SOLVED, null, onDone)];
 }
 
+/** The only easy step here is on a diagonal. */
+const DIAGONAL = "X.8.......53.7.2....41.68...12368475965927....478....26.9..2.46..64......81.4.69..";
+
+/** What a diagonal is good for, and practice. */
+export function diagonalBoards(onDone: () => void): HTMLElement[] {
+  return stepBoards(DIAGONAL, Technique.HiddenSingle, onDone);
+}
+
 /** An example of a technique, and practice. */
 export function techniqueBoards(example: keyof typeof examples, onDone: () => void): HTMLElement[] {
-  const puzzle = examples[example];
-  const game = Game.fromPuzzle(puzzle);
+  return stepBoards(examples[example], Technique[example], onDone);
+}
+
+function stepBoards(example: string, technique: Technique, onDone: () => void): HTMLElement[] {
+  const { isDiagonal, cells: puzzle } = splitPuzzle(example);
+  const game = Game.fromPuzzle(example);
   const step = game.hint()[0];
   game.free();
-  if (step?.technique !== Technique[example]) throw new Error(`no ${example} in its example`);
+  if (step?.technique !== technique) throw new Error(`no ${Technique[technique]} in its example`);
 
   const units = unitsOf(step);
   const blockers = blockersOf(step, puzzle);
-  const diagram = drawDiagram(puzzle, explain(step, true), (cell, index) => {
+  const diagram = drawDiagram(puzzle, explain(step, true, isDiagonal), (cell, index) => {
     cell.classList.toggle(
       "unit",
       units.some((unit) => unitContains(unit, index)),
@@ -47,8 +60,11 @@ export function techniqueBoards(example: keyof typeof examples, onDone: () => vo
     else if (step.cells.includes(index)) setDigit(cell, digitsIn(step.digits)[0] ?? 0);
   });
   const grid = diagram.querySelector<HTMLElement>(".grid");
-  if (grid) drawChain(grid, step);
-  return [diagram, buildPractice(puzzle, Technique[example], onDone)];
+  if (grid) {
+    drawDiagonals(grid, isDiagonal);
+    drawChain(grid, step);
+  }
+  return [diagram, buildPractice(example, technique, onDone)];
 }
 
 /** The units to shade. A naked single is not about one unit, but follows from
@@ -56,22 +72,20 @@ export function techniqueBoards(example: keyof typeof examples, onDone: () => vo
 function unitsOf(step: HintStep): number[] {
   const [cell] = step.cells;
   if (step.technique !== Technique.NakedSingle || cell === undefined) return [...step.units];
-  return Array.from({ length: 27 }, (_, unit) => unit).filter((unit) => unitContains(unit, cell));
+  return unitsAt(cell, false);
 }
 
-/** The digits that keep a hidden single out of the other cells of its box. */
+/** The digits that keep a hidden single out of the other cells of its unit. */
 function blockersOf(step: HintStep, puzzle: string): number[] {
-  const [box] = step.units;
-  if (step.technique !== Technique.HiddenSingle || box === undefined) return [];
+  const [unit] = step.units;
+  if (step.technique !== Technique.HiddenSingle || unit === undefined) return [];
   const digit = digitsIn(step.digits).join("");
   const indices = [...puzzle].map((_, index) => index);
-  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(box, index));
+  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(unit, index));
   return indices.filter(
     (index) =>
       puzzle[index] === digit &&
-      empty.some(
-        (cell) => cell % 9 === index % 9 || Math.floor(cell / 9) === Math.floor(index / 9),
-      ),
+      empty.some((cell) => unitsAt(cell, false).some((unit) => unitContains(unit, index))),
   );
 }
 

@@ -126,6 +126,25 @@ test("every example in the guide starts with its technique", () => {
   }
 });
 
+test("diagonal puzzles keep their rule wherever they go", () => {
+  for (const difficulty of [Difficulty.Easy, Difficulty.Master]) {
+    const game = Game.generateDiagonal(1n, difficulty);
+    assert.equal(game.isDiagonal(), true);
+    assert.match(game.puzzle(), /^X[0-9]{81}$/);
+    assert.equal(game.difficulty(), difficulty);
+    for (const copy of [Game.fromPuzzle(game.puzzle()), Game.load(game.save())]) {
+      assert.equal(copy.isDiagonal(), true);
+      assert.equal(copy.puzzle(), game.puzzle());
+    }
+    const solution = [...game.solution()];
+    for (const step of [10, 8]) {
+      const digits = Array.from({ length: 9 }, (_, i) => solution[step === 10 ? i * 10 : (i + 1) * 8]);
+      assert.equal(new Set(digits).size, 9);
+    }
+  }
+  assert.equal(Game.generate(1n, Difficulty.Easy).isDiagonal(), false);
+});
+
 test("the solver counts, rates and solves puzzles", () => {
   const puzzle =
     "530070000600195000098000060800060003400803001700020006060000280000419005000080079";

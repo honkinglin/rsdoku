@@ -66,6 +66,14 @@ export function isAlternate({ technique, cells }: HintStep, index: number): bool
   return technique === Technique.SimpleColoring && cells.indexOf(index) % 2 === 1;
 }
 
+/** Draws the two long diagonals if they count, or removes them. */
+export function drawDiagonals(grid: HTMLElement, isDiagonal: boolean) {
+  const drawn = grid.querySelector(".diagonals");
+  if (isDiagonal === !!drawn) return;
+  if (drawn) drawn.remove();
+  else grid.append(drawing("diagonals", "M0 0L9 9M9 0L0 9"));
+}
+
 /** Draws a line through the cells of a chain, or removes the last one. */
 export function drawChain(grid: HTMLElement, step: HintStep | undefined) {
   grid.querySelector(".chain")?.remove();
@@ -78,14 +86,19 @@ export function drawChain(grid: HTMLElement, step: HintStep | undefined) {
     const [dx, dy] = [(x - fromX) * gap, (y - fromY) * gap];
     return `M${fromX + dx} ${fromY + dy}L${x - dx} ${y - dy}`;
   });
+  grid.append(drawing("chain", lines.join("")));
+}
+
+/** Lines over a grid, in units of its cells. */
+function drawing(name: string, lines: string): SVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "chain");
+  svg.setAttribute("class", name);
   svg.setAttribute("viewBox", "0 0 9 9");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", lines.join(""));
+  path.setAttribute("d", lines);
   svg.append(path);
-  grid.append(svg);
+  return svg;
 }
 
 export function noteElement(digit: number, kind = "kept"): HTMLElement {

@@ -49,14 +49,4 @@ impl Position {
     pub fn all() -> impl Iterator<Item = Self> {
         (0..81).filter_map(Self::from_index)
     }
-
-    /// The 20 other cells sharing a row, column or box with this one.
-    pub fn peers(self) -> impl Iterator<Item = Self> {
-        Self::all().filter(move |&other| {
-            other != self
-                && (other.row == self.row
-                    || other.col == self.col
-                    || other.box_index() == self.box_index())
-        })
-    }
 }

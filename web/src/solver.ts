@@ -1,17 +1,17 @@
 import init, { Game, type HintStep } from "../wasm/rsdoku_wasm.js";
 import { element } from "./dom";
 import examples from "./examples.json";
-import { buildGrid, drawChain, followArrow, hintNotes, isAlternate, makeInteractive, setDigit } from "./grid";
+import { buildGrid, drawChain, drawDiagonals, followArrow, hintNotes, isAlternate, makeInteractive, setDigit } from "./grid";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
 import { lessonUrl, siteUrl } from "./links";
-import { easiestCell, findRepeats, readPuzzle } from "./puzzle-text";
+import { easiestCell, findRepeats, readPuzzle, splitPuzzle } from "./puzzle-text";
 import { type SolverStep, solverStep, storeSolverStep, storeTypedPuzzle, typedPuzzle } from "./storage";
 
 const EMPTY = "0".repeat(81);
-/** No puzzle with fewer clues has just one solution. */
-const FEWEST_CLUES = 17;
+/** No puzzle with fewer clues is known to have just one solution. */
+const fewestClues = () => (diagonal.checked ? 12 : 17);
 
 const board = element("board");
 const keypad = element("keypad");
@@ -22,8 +22,10 @@ const next = element<HTMLButtonElement>("hint-next");
 const clear = element<HTMLButtonElement>("clear");
 const answer = element<HTMLButtonElement>("answer");
 const lesson = element<HTMLAnchorElement>("hint-learn");
+/** Whether the diagonals count. */
+const diagonal = element<HTMLInputElement>("diagonal");
 
-/** The puzzle as typed in, with 0 for empty cells. */
+/** The cells as typed in, with 0 for empty ones. */
 let typed = EMPTY;
 /** What was there before it was cleared. */
 let cleared = "";
@@ -45,6 +47,15 @@ let isLinked = false;
 
 const cells = buildGrid(board);
 
+/** What was typed in, along with its rules. */
+const typedText = () => (diagonal.checked ? "X" : "") + typed;
+
+function takeOver(puzzle: string) {
+  const { isDiagonal, cells } = splitPuzzle(puzzle);
+  diagonal.checked = isDiagonal;
+  typed = cells;
+}
+
 /** The page is in one language only. */
 export function applyLanguage() {}
 
@@ -65,7 +76,14 @@ export async function start() {
   element("skip").addEventListener("click", () => type(0));
   element("erase").addEventListener("click", eraseBack);
   clear.addEventListener("click", clearOrRestore);
-  element("example").addEventListener("click", () => replace(readPuzzle(examples.XWing) ?? EMPTY));
+  element("example").addEventListener("click", () => {
+    diagonal.checked = false;
+    replace(readPuzzle(examples.XWing) ?? EMPTY);
+  });
+  diagonal.addEventListener("change", () => {
+    setTyped(typed);
+    render();
+  });
   element("solve").addEventListener("click", solve);
   element("edit").addEventListener("click", edit);
   answer.addEventListener("click", toggleAnswer);
@@ -73,12 +91,12 @@ export async function start() {
   next.addEventListener("click", goOn);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("paste", onPaste);
-  typed = readPuzzle(typedPuzzle()) ?? EMPTY;
+  takeOver(readPuzzle(typedPuzzle()) ?? EMPTY);
   const linked = readLink();
   if (linked) {
-    typed = linked.puzzle;
+    takeOver(linked.puzzle);
     isLinked = resume(linked);
-    if (!isLinked) typed = readPuzzle(typedPuzzle()) ?? EMPTY;
+    if (!isLinked) takeOver(readPuzzle(typedPuzzle()) ?? EMPTY);
   }
   if (!isLinked && !resume(solverStep())) render();
   window.addEventListener("hashchange", () => location.reload());
@@ -96,7 +114,7 @@ function setTyped(puzzle: string) {
     isLinked = false;
     history.replaceState(null, "", location.pathname);
   }
-  storeTypedPuzzle(puzzle);
+  storeTypedPuzzle(typedText());
   status.textContent = "";
 }
 
@@ -129,18 +147,18 @@ function clearOrRestore() {
 /** Starts to explain the puzzle, or says what is wrong with it. */
 function solve() {
   const clues = [...typed].filter((digit) => digit !== "0").length;
-  if (findRepeats(typed).size > 0) {
+  if (findRepeats(typedText()).size > 0) {
     status.textContent = pick(
-      "标红的数字在同一行、列或宫里重复了，对照原题改一下",
-      "The red digits are repeated in a row, column or box. Check them against the puzzle.",
+      diagonal.checked ? "标红的数字在同一行、列、宫或对角线里重复了，对照原题改一下" : "标红的数字在同一行、列或宫里重复了，对照原题改一下",
+      `The red digits are repeated in a row, column${diagonal.checked ? ", box or diagonal" : " or box"}. Check them against the puzzle.`,
     );
-  } else if (clues < FEWEST_CLUES) {
+  } else if (clues < fewestClues()) {
     status.textContent = pick(
-      `至少要有 ${FEWEST_CLUES} 个数字，答案才可能唯一，现在有 ${clues} 个`,
-      `A puzzle needs at least ${FEWEST_CLUES} digits to have a single solution. This has ${clues}.`,
+      `至少要有 ${fewestClues()} 个数字，答案才可能唯一，现在有 ${clues} 个`,
+      `A puzzle needs at least ${fewestClues()} digits to have a single solution. This has ${clues}.`,
     );
   } else {
-    const solutions = Game.countSolutions(typed);
+    const solutions = Game.countSolutions(typedText());
     if (solutions === 1) {
       begin();
       return;
@@ -153,7 +171,7 @@ function solve() {
 }
 
 function begin() {
-  solving = prepare(typed);
+  solving = prepare(typedText());
   storeStep();
   render();
   next.focus({ preventScroll: true });
@@ -167,7 +185,7 @@ function prepare(puzzle: string): Solving {
 /** Fills in the digit that the steps lead to. */
 function fillIn(solving: Solving) {
   const { game, steps, solution } = solving;
-  const cell = steps.at(-1)?.cells[0] ?? easiestCell(game.digits());
+  const cell = steps.at(-1)?.cells[0] ?? easiestCell(game.digits(), diagonal.checked);
   game.place(cell, solution[cell] ?? 0);
   solving.steps = game.hint();
   solving.index = 0;
@@ -175,14 +193,14 @@ function fillIn(solving: Solving) {
 
 /** The step that a link leads to, such as the hardest one of a game. */
 function readLink(): SolverStep | null {
-  const [, puzzle, filled, index] = location.hash.match(/^#([0-9]{81})\/([0-9]+)\/([0-9]+)$/) ?? [];
+  const [, puzzle, filled, index] = location.hash.match(/^#(X?[0-9]{81})\/([0-9]+)\/([0-9]+)$/) ?? [];
   return puzzle ? { puzzle, filled: Number(filled), index: Number(index) } : null;
 }
 
 /** Goes on with an explanation where it was left, if it is of this puzzle. */
 function resume(step: SolverStep | null): boolean {
-  if (step?.puzzle !== typed || Game.countSolutions(typed) !== 1) return false;
-  solving = prepare(typed);
+  if (step?.puzzle !== typedText() || Game.countSolutions(typedText()) !== 1) return false;
+  solving = prepare(typedText());
   for (let count = 0; count < step.filled && !solving.game.isSolved(); count++) fillIn(solving);
   solving.index = Math.min(step.index, Math.max(0, solving.steps.length - 1));
   render();
@@ -198,7 +216,7 @@ function storeStep() {
   }
   const count = (digits: Iterable<unknown>) => [...digits].filter((digit) => Number(digit)).length;
   storeSolverStep({
-    puzzle: typed,
+    puzzle: typedText(),
     filled: count(solving.game.digits()) - count(typed),
     index: solving.index,
   });
@@ -266,7 +284,10 @@ function onPaste(event: ClipboardEvent) {
   if (solving || document.querySelector("dialog[open]")) return;
   const puzzle = readPuzzle(event.clipboardData?.getData("text") ?? "");
   if (puzzle) {
-    replace(puzzle);
+    const { isDiagonal, cells } = splitPuzzle(puzzle);
+    // Many write such puzzles without the X.
+    diagonal.checked ||= isDiagonal;
+    replace(cells);
     return;
   }
   status.textContent = pick(
@@ -278,11 +299,12 @@ function onPaste(event: ClipboardEvent) {
 function render() {
   const step = solving && !solving.showsAnswer ? solving.steps[solving.index] : undefined;
   const digits = digitsToShow();
-  const repeats = solving ? new Set<number>() : findRepeats(typed);
+  const repeats = solving ? new Set<number>() : findRepeats(typedText());
   // Without an explanation, the cell that is about to be filled in.
   const unexplained =
-    solving && !solving.showsAnswer && !step && !solving.game.isSolved() ? easiestCell(digits) : undefined;
+    solving && !solving.showsAnswer && !step && !solving.game.isSolved() ? easiestCell(digits, diagonal.checked) : undefined;
 
+  drawDiagonals(board, diagonal.checked);
   drawChain(board, step);
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
@@ -337,7 +359,7 @@ function renderSolving() {
       : pick(`最难用到：${nameTechnique(hardest)}`, `Hardest technique: ${nameTechnique(hardest)}`);
 
   answer.textContent = showsAnswer ? pick("回到讲解", "Back to the steps") : pick("直接看答案", "Show the answer");
-  element<HTMLAnchorElement>("play").href = siteUrl(`#puzzle=${typed}`);
+  element<HTMLAnchorElement>("play").href = siteUrl(`#puzzle=${typedText()}`);
   panel.hidden = showsAnswer;
   back.disabled = index === 0 && !game.canUndo();
   next.hidden = left === 0;
@@ -351,11 +373,11 @@ function renderSolving() {
   } else if (step) {
     const isLast = index === steps.length - 1;
     element("hint-name").textContent = nameTechnique(step.technique);
-    element("hint-text").textContent = explain(step, index === 0);
+    element("hint-text").textContent = explain(step, index === 0, diagonal.checked);
     lesson.href = lessonUrl(lessonFor(step.technique));
     next.textContent = isLast ? pick("填上 ", "Fill in ") + digitsIn(step.digits).join("") : pick("下一步", "Next step");
   } else {
-    const cell = easiestCell(game.digits());
+    const cell = easiestCell(game.digits(), diagonal.checked);
     const digit = solving.solution[cell];
     element("hint-name").textContent = pick("这一步讲不了", "No explanation for this one");
     element("hint-text").textContent = pick(

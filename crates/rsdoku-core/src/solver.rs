@@ -1,5 +1,5 @@
 use crate::rng::Rng;
-use crate::{Board, Digit, DigitSet, Position};
+use crate::{Board, Digit, DigitSet, Position, Rules, Unit};
 
 /// Finds a solution, or returns `None` if there is none. If the board has
 /// several solutions, which one is returned is unspecified.
@@ -23,19 +23,20 @@ pub fn has_unique_solution(board: &Board) -> bool {
 }
 
 /// Fills an empty board with a random valid solution.
-pub(crate) fn random_solution(rng: &mut Rng) -> Board {
-    let mut search = Search::new(&Board::EMPTY, Some(rng)).expect("empty board has no conflicts");
+pub(crate) fn random_solution(rules: Rules, rng: &mut Rng) -> Board {
+    let mut search =
+        Search::new(&Board::empty(rules), Some(rng)).expect("empty board has no conflicts");
     search.run(1);
     search.first.expect("empty board is solvable")
 }
 
 /// Backtracking search that always branches on the tightest constraint: either
 /// the cell with the fewest candidates, or the digit with the fewest places
-/// left in some row, column or box.
+/// left in some unit.
 struct Search<'a> {
     board: Board,
     /// Digits already placed in each unit; see [`units`].
-    used: [DigitSet; 27],
+    used: [DigitSet; UNITS],
     first: Option<Board>,
     /// When present, branches are tried in random order.
     rng: Option<&'a mut Rng>,
@@ -45,8 +46,8 @@ impl<'a> Search<'a> {
     /// Returns `None` if the board already breaks the rules.
     fn new(board: &Board, rng: Option<&'a mut Rng>) -> Option<Self> {
         let mut search = Self {
-            board: Board::EMPTY,
-            used: [DigitSet::EMPTY; 27],
+            board: Board::empty(board.rules()),
+            used: [DigitSet::EMPTY; UNITS],
             first: None,
             rng,
         };
@@ -60,23 +61,21 @@ impl<'a> Search<'a> {
     }
 
     fn candidates(&self, pos: Position) -> DigitSet {
-        let [row, col, block] = units(pos);
-        self.used[row]
-            .union(self.used[col])
-            .union(self.used[block])
+        units(self.board.rules(), pos)
+            .fold(DigitSet::EMPTY, |set, unit| set.union(self.used[unit]))
             .complement()
     }
 
     fn place(&mut self, pos: Position, digit: Digit) {
         self.board.set(pos, Some(digit));
-        for unit in units(pos) {
+        for unit in units(self.board.rules(), pos) {
             self.used[unit].insert(digit);
         }
     }
 
     fn unplace(&mut self, pos: Position, digit: Digit) {
         self.board.set(pos, None);
-        for unit in units(pos) {
+        for unit in units(self.board.rules(), pos) {
             self.used[unit].remove(digit);
         }
     }
@@ -90,7 +89,8 @@ impl<'a> Search<'a> {
     fn next_branch(&self) -> Option<Vec<(Position, Digit)>> {
         let mut best: Option<(Position, DigitSet)> = None;
         // How many cells of each unit can still hold each digit.
-        let mut places = [[0u8; 9]; 27];
+        let rules = self.board.rules();
+        let mut places = [[0u8; 9]; UNITS];
         for pos in self.empty_cells() {
             let candidates = self.candidates(pos);
             if best.is_none_or(|(_, set)| candidates.len() < set.len()) {
@@ -100,7 +100,7 @@ impl<'a> Search<'a> {
                 }
             }
             for digit in candidates.iter() {
-                for unit in units(pos) {
+                for unit in units(rules, pos) {
                     places[unit][usize::from(digit.get() - 1)] += 1;
                 }
             }
@@ -108,7 +108,7 @@ impl<'a> Search<'a> {
 
         let (pos, candidates) = best?;
         if candidates.len() > 1 {
-            let tightest = (0..27)
+            let tightest = (0..rules.units().count())
                 .flat_map(|unit| {
                     let missing = self.used[unit].complement();
                     missing.iter().map(move |digit| (unit, digit))
@@ -119,7 +119,7 @@ impl<'a> Search<'a> {
                 if usize::from(count) < candidates.len() {
                     return Some(
                         self.empty_cells()
-                            .filter(|&pos| units(pos).contains(&unit))
+                            .filter(|&pos| units(rules, pos).any(|other| other == unit))
                             .filter(|&pos| self.candidates(pos).contains(digit))
                             .map(|pos| (pos, digit))
                             .collect(),
@@ -156,8 +156,16 @@ impl<'a> Search<'a> {
     }
 }
 
-/// Indices of the row, column and box containing `pos`, with rows numbered from
-/// 0, columns from 9 and boxes from 18.
-const fn units(pos: Position) -> [usize; 3] {
+/// Rows, columns, boxes and diagonals.
+const UNITS: usize = 29;
+
+/// Indices of the units containing `pos`, with rows numbered from 0, columns
+/// from 9, boxes from 18 and diagonals, if they count, from 27.
+fn units(rules: Rules, pos: Position) -> impl Iterator<Item = usize> {
+    let diagonals = (0..2)
+        .filter(move |&index| rules == Rules::Diagonal && Unit::Diagonal(index).contains(pos))
+        .map(|index| 27 + index);
     [pos.row(), 9 + pos.col(), 18 + pos.box_index()]
+        .into_iter()
+        .chain(diagonals)
 }

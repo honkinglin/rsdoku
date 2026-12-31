@@ -1,6 +1,7 @@
 import { type Achievement } from "./achievements";
 import { nameDate } from "./daily";
 import { pick } from "./language";
+import { splitPuzzle } from "./puzzle-text";
 import { formatTime } from "./stats";
 
 // Always in light colors, whatever the player prefers: others will see it.
@@ -18,7 +19,7 @@ const MARGIN = 90;
 const TEXT = '"Atkinson Hyperlegible", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif';
 
 export interface Result {
-  /** The clues, as 81 digits with 0 for empty cells. The solution stays a secret. */
+  /** The clues, as in links. The solution stays a secret. */
   puzzle: string;
   /** Such as "Master Sudoku". */
   level: string;
@@ -92,10 +93,25 @@ function drawCells(context: CanvasRenderingContext2D, badge: string, left: numbe
 
 function drawBoard(context: CanvasRenderingContext2D, puzzle: string, left: number, top: number, size: number) {
   const cell = size / 9;
+  const { isDiagonal, cells } = splitPuzzle(puzzle);
+  if (isDiagonal) {
+    context.strokeStyle = THIN;
+    context.lineWidth = 3;
+    // As on the board, with gaps where the digits are.
+    context.setLineDash([0.64 * cell, 0.7742 * cell]);
+    context.lineDashOffset = 0.32 * cell;
+    context.beginPath();
+    context.moveTo(left, top);
+    context.lineTo(left + size, top + size);
+    context.moveTo(left + size, top);
+    context.lineTo(left, top + size);
+    context.stroke();
+    context.setLineDash([]);
+  }
   context.font = `400 ${cell * 0.62}px ${TEXT}`;
   context.fillStyle = INK;
   context.textAlign = "center";
-  [...puzzle].forEach((digit, index) => {
+  [...cells].forEach((digit, index) => {
     if (digit === "0") return;
     context.fillText(digit, left + ((index % 9) + 0.5) * cell, top + (Math.floor(index / 9) + 0.72) * cell);
   });

@@ -8,7 +8,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
-use rsdoku_core::{Difficulty, DigitSet, Position};
+use rsdoku_core::{Difficulty, DigitSet, Position, Rules, Unit};
 use unicode_width::UnicodeWidthChar;
 
 use crate::app::{App, Panel};
@@ -139,7 +139,11 @@ fn title_line(app: &App) -> Line<'static> {
         None => {
             let (chinese, english) = level(app.difficulty);
             let name = app.lang.pick(chinese, english).to_owned();
-            (app.lang.pick("  难度 ", "  Level "), name)
+            let label = match app.game.givens().rules() {
+                Rules::Diagonal => app.lang.pick("  对角线，难度 ", "  Diagonal, level "),
+                _ => app.lang.pick("  难度 ", "  Level "),
+            };
+            (label, name)
         }
     };
     let mut line = Line::from(vec![
@@ -200,6 +204,15 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
         let cell = size.cell_area(pos);
         let cell = Rect::new(area.x + cell.x, area.y + cell.y, cell.width, cell.height);
         buffer.set_style(cell, background);
+        if board.rules() == Rules::Diagonal
+            && (0..2).any(|index| Unit::Diagonal(index).contains(pos))
+        {
+            // Digits and notes go on top.
+            let dim = Style::new().add_modifier(Modifier::DIM);
+            for x in [cell.x, cell.right() - 1] {
+                buffer.set_string(x, cell.y + cell.height / 2, "·", dim);
+            }
+        }
 
         let Some(digit) = digit else {
             let (kept, removed) = match step {
@@ -328,7 +341,10 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             }
             lines.push(title);
             lines.push(Line::default());
-            lines.extend(wrapped(&explain(step, *index == 0, lang), width));
+            lines.extend(wrapped(
+                &explain(step, *index == 0, app.game.givens().rules(), lang),
+                width,
+            ));
             lines.push(Line::default());
             let next = match step.placement() {
                 Some((_, digit)) => format!("{} {digit}", lang.pick("填上", "Fill in")),
@@ -381,7 +397,7 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             }
         }
         Panel::Stats { stats, streak } => lines = stats_lines(stats, *streak, lang, width),
-        Panel::NewGame => {
+        Panel::NewGame(rules) => {
             lines.push(lang.pick("开始新游戏", "New game").bold().into());
             lines.push(Line::default());
             lines.push(key_line(
@@ -411,6 +427,13 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
             lines.push(key_line("3", lang.pick("困难", "Hard")));
             lines.push(key_line("4", lang.pick("专家", "Expert")));
             lines.push(key_line("5", lang.pick("大师", "Master")));
+            lines.push(key_line(
+                "x",
+                match rules {
+                    Rules::Diagonal => lang.pick("对角线数独：开", "Diagonal Sudoku: on"),
+                    _ => lang.pick("对角线数独：关", "Diagonal Sudoku: off"),
+                },
+            ));
             lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
         Panel::Shared(_) => {
@@ -528,6 +551,7 @@ fn stats_lines(stats: &Stats, streak: u32, lang: Lang, width: u16) -> Vec<Line<'
     for category in Category::ALL {
         let (chinese, english) = match category {
             Category::Level(difficulty) => level(difficulty),
+            Category::Diagonal => ("对角线数独", "Diagonal"),
             Category::Daily => ("每日一题", "Daily puzzle"),
         };
         let tally = stats.tally(category);
@@ -662,6 +686,22 @@ mod tests {
         ] {
             assert!(screen.contains(line), "no {line:?} in\n{screen}");
         }
+    }
+
+    #[test]
+    fn diagonals_are_marked() {
+        let givens = format!("X5{}", ".".repeat(80)).parse().unwrap();
+        for (lang, title) in [
+            (Lang::Chinese, "对角线，难度"),
+            (Lang::English, "Diagonal, level"),
+        ] {
+            let app = App::new(Game::new(givens), Details::new_game(), lang);
+            let screen = text(&render(&app, 80, 24));
+            for line in [title, "┃·5·      ┃", "┃   · ·   ┃", "      · ·┃"] {
+                assert!(screen.contains(line), "no {line:?} in\n{screen}");
+            }
+        }
+        assert!(!text(&render(&app(), 80, 24)).contains('·'));
     }
 
     #[test]
@@ -850,7 +890,7 @@ mod tests {
                 date: day,
                 ..Details::default()
             };
-            stats.add_win(Difficulty::Easy, details);
+            stats.add_win(Rules::Classic, Difficulty::Easy, details);
         }
         for (lang, rows) in [
             (

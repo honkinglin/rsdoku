@@ -126,6 +126,14 @@ const CHINESE: &[Page] = &[
             "凡是和两头都同行、同列或同宫的格子，都可以排除 3。",
         ],
     },
+    Page {
+        title: "对角线数独（另一种玩法）",
+        paragraphs: &[
+            "多一条规则：两条长对角线上，1 到 9 也都正好各出现一次。棋盘上用小点标出了它们。",
+            "前面的技巧在对角线上都适用。中间那格同时在两条对角线上。",
+            "按 g 打开新游戏，再按 x 切换到这种玩法。",
+        ],
+    },
 ];
 
 const ENGLISH: &[Page] = &[
@@ -238,6 +246,14 @@ const ENGLISH: &[Page] = &[
             "Link cells with two candidates. Each shares a candidate, and a row, column or box, with the next.",
             "Say the first is not 3. Then each cell settles the next. If that makes the last one 3, one of the ends is 3 either way.",
             "Rule out 3 in cells that share a row, column or box with both ends.",
+        ],
+    },
+    Page {
+        title: "Diagonal Sudoku (more rules)",
+        paragraphs: &[
+            "Both long diagonals, marked with dots, also have each digit from 1 to 9 exactly once.",
+            "All techniques work on them too. The cell in the center is on both.",
+            "Press g for a new game, then x to switch to this one.",
         ],
     },
 ];

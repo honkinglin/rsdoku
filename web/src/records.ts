@@ -1,6 +1,6 @@
 // Works without a browser or a build, for the tests.
 import { isDate } from "./dates.ts";
-import type { Category } from "./stats.ts";
+import { ALL_CATEGORIES, type Category } from "./stats.ts";
 
 /** A game that was solved. */
 export interface GameRecord {
@@ -21,13 +21,11 @@ export interface GameRecord {
 /** Enough for years, and well below what browsers store and a backup may take. */
 export const MOST_RECORDS = 3000;
 
-const CATEGORIES: Category[] = ["easy", "normal", "hard", "expert", "master", "daily"];
-
 function parseRecord(value: unknown): GameRecord | null {
   if (typeof value !== "object" || value === null) return null;
   const { at, category, seconds, hinted, best, date, skill } = value as Record<string, unknown>;
   if (!Number.isSafeInteger(at) || (at as number) < 0 || (at as number) > 8.64e15) return null;
-  if (!CATEGORIES.includes(category as Category)) return null;
+  if (!ALL_CATEGORIES.includes(category as Category)) return null;
   return {
     at: at as number,
     category: category as Category,

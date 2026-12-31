@@ -69,7 +69,7 @@
             <button type="button" value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
             <button type="button" value="3"><span lang="zh">专家</span><span lang="en">Expert</span></button>
             <button type="button" value="4"><span lang="zh">大师</span><span lang="en">Master</span></button>
-            <button id="skill" type="button"><span lang="zh">技巧</span><span lang="en">Skills</span></button>
+            <button id="modes" type="button"><span lang="zh">玩法</span><span lang="en">Modes</span></button>
           </div>
           <div class="day-tools">
             <button id="today" type="button" hidden><span lang="zh">回到今天</span><span lang="en">Today</span></button>
@@ -110,9 +110,9 @@
             <button id="fill-notes" type="button"><span lang="zh">填入候选</span><span lang="en">Fill notes</span></button>
             <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
           </div>
-          <a id="skill-note" class="invite" hidden>
-            <b id="skill-note-title"></b>
-            <span lang="zh">至少有一步只有它能解开。忘了怎么用？看看课程。</span><span lang="en">At least one step takes it. Not sure how it works? See the lesson.</span>
+          <a id="mode-note" class="invite" hidden>
+            <b id="mode-note-title"></b>
+            <span id="mode-note-text"></span>
           </a>
           <a id="invite" class="invite to-lessons" href="./en/learn/">
             <b><span lang="zh">第一次玩数独？</span><span lang="en">New to Sudoku?</span></b>
@@ -292,11 +292,19 @@
       </form>
     </dialog>
 
-    <dialog id="skill-dialog" aria-labelledby="skill-title">
+    <dialog id="modes-dialog" aria-labelledby="modes-title">
       <form method="dialog">
-        <h2 id="skill-title"><span lang="zh">练一个技巧</span><span lang="en">Practice a technique</span></h2>
-        <p class="small"><span lang="zh">挑一个，做一整局要用到它的题，不需要更难的技巧。</span><span lang="en">Choose one for a whole puzzle that takes it, and nothing harder.</span></p>
-        <div id="skill-list"></div>
+        <h2 id="modes-title"><span lang="zh">更多玩法</span><span lang="en">More ways to play</span></h2>
+        <section aria-labelledby="diagonal-title">
+          <h3 id="diagonal-title"><span lang="zh">对角线数独</span><span lang="en">Diagonal Sudoku</span></h3>
+          <p class="small"><span lang="zh">多一条规则：两条长对角线上，1 到 9 也各出现一次。</span><span lang="en">One more rule: both long diagonals have each digit once, too.</span></p>
+          <div id="diagonal-levels"></div>
+        </section>
+        <section aria-labelledby="skill-title">
+          <h3 id="skill-title"><span lang="zh">练一个技巧</span><span lang="en">Practice a technique</span></h3>
+          <p class="small"><span lang="zh">挑一个，做一整局要用到它的题，不需要更难的技巧。</span><span lang="en">Choose one for a whole puzzle that takes it, and nothing harder.</span></p>
+          <div id="skill-list"></div>
+        </section>
         <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
       </form>
     </dialog>

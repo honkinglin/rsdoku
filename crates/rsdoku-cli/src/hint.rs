@@ -2,7 +2,7 @@
 
 use std::array;
 
-use rsdoku_core::{DigitSet, Position, Step, Technique, Unit};
+use rsdoku_core::{DigitSet, Position, Rules, Step, Technique, Unit};
 
 use crate::lang::Lang;
 
@@ -28,7 +28,7 @@ pub fn name_technique(technique: Technique, lang: Lang) -> &'static str {
 }
 
 /// Explains a step. `is_first` is false if earlier steps ruled something out.
-pub fn explain(step: &Step, is_first: bool, lang: Lang) -> String {
+pub fn explain(step: &Step, is_first: bool, rules: Rules, lang: Lang) -> String {
     let unit = |index: usize| {
         let unit = step.units.get(index).copied();
         unit.map_or(String::new(), |unit| name_unit(unit, lang))
@@ -39,10 +39,24 @@ pub fn explain(step: &Step, is_first: bool, lang: Lang) -> String {
     };
     let units = array::from_fn(unit);
     let cells = array::from_fn(cell);
-    match lang {
+    let text = match lang {
         Lang::Chinese => explain_in_chinese(step, is_first, &units, &cells),
         Lang::English => explain_in_english(step, is_first, &units, &cells),
+    };
+    if rules == Rules::Diagonal {
+        name_diagonals(&text)
+    } else {
+        text
     }
+}
+
+/// Adds the diagonals to where a text lists the kinds of units.
+fn name_diagonals(text: &str) -> String {
+    text.replace("同行、同列或同宫", "同行、同列、同宫或同对角线")
+        .replace("某一行、列或宫里", "某一行、列、宫或对角线里")
+        .replace("row, column or box", "row, column, box or diagonal")
+        .replace("In the diagonal", "On the diagonal")
+        .replace("in the diagonal", "on the diagonal")
 }
 
 fn explain_in_chinese(
@@ -215,6 +229,14 @@ fn name_unit(unit: Unit, lang: Lang) -> String {
         Unit::Row(index) => (index, "行", "row"),
         Unit::Col(index) => (index, "列", "column"),
         Unit::Box(index) => (index, "宫", "box"),
+        Unit::Diagonal(index) => {
+            let (chinese, english) = if index == 0 {
+                ("左上到右下的对角线", "the diagonal from the top left")
+            } else {
+                ("右上到左下的对角线", "the diagonal from the top right")
+            };
+            return lang.pick(chinese, english).to_owned();
+        }
     };
     match lang {
         Lang::Chinese => format!("第{}{chinese}", index + 1),

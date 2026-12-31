@@ -1,4 +1,4 @@
-use rsdoku_core::{Board, Difficulty, Puzzle, has_unique_solution, rate, solve};
+use rsdoku_core::{Board, Difficulty, Puzzle, Rules, has_unique_solution, rate, solve};
 
 fn check_puzzles(difficulty: Difficulty) {
     for seed in (0..60).chain([u64::MAX]) {
@@ -6,7 +6,11 @@ fn check_puzzles(difficulty: Difficulty) {
         let givens = puzzle.givens();
         let context = format!("{difficulty:?} seed {seed}");
         assert!(has_unique_solution(givens), "{context}");
-        assert_eq!(givens.filled().count(), difficulty.clues(), "{context}");
+        assert_eq!(
+            givens.filled().count(),
+            difficulty.clues(Rules::Classic),
+            "{context}"
+        );
         let rating = rate(givens).expect("solvable without guessing");
         assert!(difficulty.techniques().contains(&rating), "{context}");
         assert_eq!(Difficulty::of(givens), difficulty, "{context}");

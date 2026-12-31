@@ -1,6 +1,6 @@
 import init, { Difficulty, Game } from "../wasm/rsdoku_wasm.js";
 import { element } from "./dom";
-import { buildGrid, setDigit } from "./grid";
+import { buildGrid, drawDiagonals, setDigit } from "./grid";
 import { pick } from "./language";
 import { LEVELS } from "./levels";
 
@@ -11,6 +11,7 @@ const levels = element("levels");
 const perPage = element<HTMLSelectElement>("per-page");
 const pageCount = element<HTMLSelectElement>("page-count");
 const withAnswers = element<HTMLInputElement>("with-answers");
+const diagonal = element<HTMLInputElement>("diagonal");
 const sheets = element("sheets");
 
 interface Printed {
@@ -35,6 +36,7 @@ export async function start() {
     });
   }
   for (const control of [perPage, pageCount, withAnswers]) control.addEventListener("change", render);
+  diagonal.addEventListener("change", renew);
   element("renew").addEventListener("click", renew);
   element("print").addEventListener("click", () => window.print());
   render();
@@ -47,7 +49,7 @@ function renew() {
 
 function makePuzzle(): Printed {
   const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
-  const game = Game.generate(seed, difficulty);
+  const game = diagonal.checked ? Game.generateDiagonal(seed, difficulty) : Game.generate(seed, difficulty);
   const printed = { puzzle: game.digits(), solution: game.solution() };
   game.free();
   return printed;
@@ -63,7 +65,7 @@ function render() {
 
   const level = pick(...LEVELS[difficulty]);
   const pages = split(count, size).map((numbers) =>
-    buildSheet(pick(`数独，${level}`, `Sudoku, ${level.toLowerCase()}`), numbers, size, false),
+    buildSheet(diagonal.checked ? pick(`对角线数独，${level}`, `Diagonal Sudoku, ${level.toLowerCase()}`) : pick(`数独，${level}`, `Sudoku, ${level.toLowerCase()}`), numbers, size, false),
   );
   const answers = withAnswers.checked
     ? split(count, ANSWERS_PER_PAGE).map((numbers) =>
@@ -118,6 +120,7 @@ function buildPuzzle(number: number, solved: boolean): HTMLElement {
     cell.classList.toggle("given", puzzle[index] !== 0);
     if (digit !== 0) setDigit(cell, digit);
   });
+  drawDiagonals(grid, diagonal.checked);
   figure.append(caption, grid);
   return figure;
 }

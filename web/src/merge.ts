@@ -1,6 +1,6 @@
 // How the saves of several devices are combined. Works without a browser or a
 // build, for the tests.
-import type { Category, Stats } from "./stats.ts";
+import { ALL_CATEGORIES, type Category, type Stats } from "./stats.ts";
 
 /** How many games were solved. Daily puzzles are left out, as their days say
     how many there were. */
@@ -9,7 +9,7 @@ export type Counts = Partial<Record<Category, number>>;
     nothing counts twice or gets lost, in whatever order devices are heard. */
 export type Devices = Record<string, Counts>;
 
-const COUNTED: Category[] = ["easy", "normal", "hard", "expert", "master"];
+const COUNTED = ALL_CATEGORIES.filter((category) => category !== "daily");
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 export function parseDevices(value: unknown): Devices {

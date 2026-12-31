@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use rsdoku_core::{Difficulty, Digit, DigitSet, Game, MoveError, Position, Step, next_placement};
+use rsdoku_core::{
+    Difficulty, Digit, DigitSet, Game, MoveError, Position, Rules, Step, next_placement,
+};
 
 use crate::guide::PAGES;
 use crate::lang::Lang;
@@ -29,7 +31,8 @@ pub struct App {
 /// What is shown beside the board.
 pub enum Panel {
     Keys,
-    NewGame,
+    /// The rules that a new game would have.
+    NewGame(Rules),
     /// Asks whether this shared puzzle should replace the game.
     Shared(Box<Game>),
     /// The page of the guide on display.
@@ -53,7 +56,7 @@ pub enum Action {
     /// The game changed and should be stored.
     Save,
     /// Call [`App::start`] with a new puzzle.
-    NewGame(Difficulty),
+    NewGame(Rules, Difficulty),
     /// Call [`App::start`] with the daily puzzle.
     Daily,
     /// Call [`App::start`] with the game from before the daily puzzle.
@@ -108,7 +111,7 @@ impl App {
             };
         }
         match self.panel {
-            Panel::NewGame => return self.on_new_game_key(key.code),
+            Panel::NewGame(rules) => return self.on_new_game_key(key.code, rules),
             Panel::Shared(_) => return self.on_shared_key(key.code),
             Panel::Guide(page) => return self.on_guide_key(key.code, page),
             Panel::Stats { .. } => {
@@ -144,7 +147,7 @@ impl App {
             KeyCode::Char('r') => return self.travel(Game::redo),
             KeyCode::Char('?') => return self.show_hint(),
             KeyCode::Char('t') => self.panel = Panel::Guide(0),
-            KeyCode::Char('g') => self.panel = Panel::NewGame,
+            KeyCode::Char('g') => self.panel = Panel::NewGame(self.game.givens().rules()),
             KeyCode::Char('b') => return Action::Stats,
             KeyCode::Char('q') => return Action::Quit,
             _ => {}
@@ -152,13 +155,20 @@ impl App {
         Action::None
     }
 
-    fn on_new_game_key(&mut self, code: KeyCode) -> Action {
+    fn on_new_game_key(&mut self, code: KeyCode, rules: Rules) -> Action {
         match code {
-            KeyCode::Char('1') => Action::NewGame(Difficulty::Easy),
-            KeyCode::Char('2') => Action::NewGame(Difficulty::Normal),
-            KeyCode::Char('3') => Action::NewGame(Difficulty::Hard),
-            KeyCode::Char('4') => Action::NewGame(Difficulty::Expert),
-            KeyCode::Char('5') => Action::NewGame(Difficulty::Master),
+            KeyCode::Char('1') => Action::NewGame(rules, Difficulty::Easy),
+            KeyCode::Char('2') => Action::NewGame(rules, Difficulty::Normal),
+            KeyCode::Char('3') => Action::NewGame(rules, Difficulty::Hard),
+            KeyCode::Char('4') => Action::NewGame(rules, Difficulty::Expert),
+            KeyCode::Char('5') => Action::NewGame(rules, Difficulty::Master),
+            KeyCode::Char('x') => {
+                self.panel = Panel::NewGame(match rules {
+                    Rules::Classic => Rules::Diagonal,
+                    _ => Rules::Classic,
+                });
+                Action::None
+            }
             KeyCode::Char('d') => Action::Daily,
             KeyCode::Char('b') if self.details.date.is_some() => Action::Back,
             KeyCode::Esc | KeyCode::Char('g' | 'q') => {
@@ -510,7 +520,11 @@ mod tests {
         assert_eq!(press(&mut app, KeyCode::Esc), Action::None);
         type_keys(&mut app, "g");
         let action = press(&mut app, KeyCode::Char('3'));
-        assert_eq!(action, Action::NewGame(Difficulty::Hard));
+        assert_eq!(action, Action::NewGame(Rules::Classic, Difficulty::Hard));
+
+        type_keys(&mut app, "x");
+        let action = press(&mut app, KeyCode::Char('1'));
+        assert_eq!(action, Action::NewGame(Rules::Diagonal, Difficulty::Easy));
     }
 
     #[test]

@@ -1,13 +1,13 @@
 //! Where puzzles come from: chance, the date, or someone else.
 
 use chrono::{Datelike, Local, NaiveDate};
-use rsdoku_core::{Difficulty, Game, Puzzle};
+use rsdoku_core::{Difficulty, Game, Puzzle, Rules};
 
 /// Where the web version is. Its links hold the clues after `#puzzle=`.
 const LINK: &str = "https://rsdoku.vercel.app/#puzzle=";
 
-pub fn random(difficulty: Difficulty) -> Result<Game, getrandom::Error> {
-    let puzzle = Puzzle::generate(getrandom::u64()?, difficulty);
+pub fn random(rules: Rules, difficulty: Difficulty) -> Result<Game, getrandom::Error> {
+    let puzzle = Puzzle::generate_with(rules, getrandom::u64()?, difficulty);
     Ok(Game::new(*puzzle.givens()))
 }
 
@@ -54,6 +54,10 @@ mod tests {
         assert_eq!(from_link(&link).unwrap().givens(), game.givens());
         let clues = game.givens().to_string();
         assert_eq!(from_link(&clues).unwrap().givens(), game.givens());
+
+        let diagonal = random(Rules::Diagonal, Difficulty::Easy).unwrap();
+        let link = link_to(&diagonal);
+        assert_eq!(from_link(&link).unwrap().givens(), diagonal.givens());
 
         let empty = "0".repeat(81);
         for text in ["", "what", &link[..link.len() - 1], &empty] {

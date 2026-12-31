@@ -28,6 +28,7 @@ mod generator;
 mod logic;
 mod position;
 mod rng;
+mod rules;
 mod solver;
 
 pub use board::{Board, ParseBoardError};
@@ -36,4 +37,5 @@ pub use game::{Game, LoadError, MoveError};
 pub use generator::{Difficulty, Puzzle};
 pub use logic::{Step, Technique, Unit, next_placement, rate};
 pub use position::Position;
+pub use rules::Rules;
 pub use solver::{count_solutions, has_unique_solution, solve};

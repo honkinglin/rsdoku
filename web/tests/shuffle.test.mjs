@@ -47,3 +47,17 @@ for (const [name, puzzle] of Object.entries(examples)) {
     assert.ok(seen.size > 95);
   });
 }
+
+test("a shuffled diagonal example still needs a diagonal", () => {
+  const example = readFileSync(new URL("../src/boards.ts", import.meta.url), "utf8").match(/"(X[.\d]{81})"/)[1];
+  const random = randomFrom(7);
+  const seen = new Set();
+  for (let i = 0; i < 200; i += 1) {
+    const shuffled = shufflePuzzle(example, random);
+    seen.add(shuffled);
+    const [step] = Game.fromPuzzle(shuffled).hint();
+    assert.equal(step.technique, Technique.HiddenSingle, shuffled);
+    assert.ok(step.units[0] >= 27, shuffled);
+  }
+  assert.ok(seen.size > 150);
+});

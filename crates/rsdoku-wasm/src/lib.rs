@@ -102,7 +102,7 @@ pub struct HintStep {
     #[wasm_bindgen(readonly)]
     pub technique: Technique,
     /// Where the pattern is, as `0..9` for rows, `9..18` for columns and
-    /// `18..27` for boxes. The order is described on `Step::units` in the core.
+    /// `18..27` for boxes, and 27 and 28 for diagonals. The order is described on `Step::units` in the core.
     #[wasm_bindgen(readonly)]
     pub units: Vec<u8>,
     /// The cells that form the pattern. The order is described on
@@ -141,6 +141,7 @@ impl HintStep {
             Unit::Row(index) => index as u8,
             Unit::Col(index) => 9 + index as u8,
             Unit::Box(index) => 18 + index as u8,
+            Unit::Diagonal(index) => 27 + index as u8,
         };
         Self {
             technique: step.technique.into(),
@@ -165,8 +166,22 @@ impl Game {
         Self(core::Game::new(*puzzle.givens()))
     }
 
-    /// Starts a puzzle given as 81 digits, with 0 for empty cells. Throws
-    /// unless it has exactly one solution.
+    /// Like `generate()`, but the two long diagonals hold each digit once too.
+    #[wasm_bindgen(js_name = generateDiagonal)]
+    pub fn generate_diagonal(seed: u64, difficulty: Difficulty) -> Self {
+        let rules = core::Rules::Diagonal;
+        let puzzle = core::Puzzle::generate_with(rules, seed, difficulty.into());
+        Self(core::Game::new(*puzzle.givens()))
+    }
+
+    /// Whether the diagonals count.
+    #[wasm_bindgen(js_name = isDiagonal)]
+    pub fn is_diagonal(&self) -> bool {
+        self.0.givens().rules() == core::Rules::Diagonal
+    }
+
+    /// Starts a puzzle given as 81 digits, with 0 for empty cells, after an X
+    /// if the diagonals count. Throws unless it has exactly one solution.
     #[wasm_bindgen(js_name = fromPuzzle)]
     pub fn from_puzzle(text: &str) -> Result<Self, JsError> {
         let puzzle = core::Puzzle::from_givens(text.parse()?)
@@ -224,7 +239,7 @@ impl Game {
         Position::all().map(|pos| bits(self.0.notes(pos))).collect()
     }
 
-    /// The cells whose digit is repeated in their row, column or box.
+    /// The cells whose digit is repeated in one of their units.
     pub fn conflicts(&self) -> Vec<u8> {
         indices(self.0.board().conflicts())
     }

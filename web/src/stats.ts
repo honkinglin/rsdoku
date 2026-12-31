@@ -1,7 +1,16 @@
 // Works without a browser or a build, for the tests.
 import { addDays, isDate } from "./dates.ts";
 
-export type Category = "easy" | "normal" | "hard" | "expert" | "master" | "daily";
+export const LEVEL_NAMES = ["easy", "normal", "hard", "expert", "master"] as const;
+type LevelName = (typeof LEVEL_NAMES)[number];
+/** Daily puzzles count on their own, and so does each level of diagonal ones,
+    as their times do not compare with the others. */
+export type Category = LevelName | `diagonal-${LevelName}` | "daily";
+export const ALL_CATEGORIES: Category[] = [
+  ...LEVEL_NAMES,
+  ...LEVEL_NAMES.map((level) => `diagonal-${level}` as const),
+  "daily",
+];
 
 export interface Tally {
   solved: number;
@@ -30,14 +39,7 @@ export interface Win {
 
 export function noStats(): Stats {
   return {
-    tallies: {
-      easy: { solved: 0 },
-      normal: { solved: 0 },
-      hard: { solved: 0 },
-      expert: { solved: 0 },
-      master: { solved: 0 },
-      daily: { solved: 0 },
-    },
+    tallies: Object.fromEntries(ALL_CATEGORIES.map((category) => [category, { solved: 0 }])) as Stats["tallies"],
     streak: { last: "", length: 0, longest: 0 },
     days: [],
   };

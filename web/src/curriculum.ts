@@ -18,6 +18,8 @@ export interface Lesson {
   text: Bilingual[];
   /** The technique to show and practice. */
   example?: Example;
+  /** A whole game to go on with. */
+  game?: { link: string; label: Bilingual };
 }
 
 /** From easy to hard. */
@@ -171,6 +173,21 @@ const LOGIC: Bilingual = [
   "Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.",
 ];
 
+const DIAGONAL: Bilingual[] = [
+  [
+    "对角线数独又叫 X 数独。普通规则都不变，只多一条：两条长对角线上，1 到 9 也都正好各出现一次。棋盘上用细线标出了它们。",
+    "Diagonal Sudoku is also known as Sudoku X. All the usual rules hold, and there is one more: both long diagonals have each digit from 1 to 9 exactly once, too. Thin lines on the board mark them.",
+  ],
+  [
+    "把对角线当成另外的行来看就行。盯住一个数字，看它在对角线上还能填哪儿；同行、同列、同宫已经有它的格子都不行。前面学的技巧，在对角线上也都能用。",
+    "Treat the diagonals like two more rows. Follow one digit and see where it can still go on a diagonal: cells with that digit in their row, column or box are out. All the techniques work on diagonals, too.",
+  ],
+  [
+    "中间那格同时在两条对角线上，一填上就能排除很多地方，不妨先看它。因为线索更多，题目给出的数字比普通数独少。",
+    "The cell in the center is on both diagonals, so filling it in rules out a lot. It is a good place to look first. As there is more to go on, these puzzles start with fewer digits.",
+  ],
+];
+
 const BASICS: Bilingual = ["入门", "Basics"];
 const GROUPS: Bilingual[] = [
   ["基础技巧", "First techniques"],
@@ -194,6 +211,14 @@ export const LESSONS: Lesson[] = [
       level,
       text: [text],
       example,
+      game: { link: `#skill/${slug(example)}`, label: ["做一整局要用到它的题", "Play a whole puzzle that takes it"] },
     }),
   ),
+  {
+    id: "diagonal",
+    title: ["对角线数独", "Diagonal Sudoku"],
+    group: ["其他玩法", "Other ways to play"],
+    text: DIAGONAL,
+    game: { link: "#diagonal", label: ["玩一局对角线数独", "Play a diagonal Sudoku"] },
+  },
 ];

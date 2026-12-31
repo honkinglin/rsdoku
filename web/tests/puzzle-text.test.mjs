@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { easiestCell, findRepeats, readPuzzle } from "../src/puzzle-text.ts";
+import { diagonalsAt, easiestCell, findRepeats, readPuzzle, splitPuzzle } from "../src/puzzle-text.ts";
 
 const PUZZLE = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
 
@@ -20,6 +20,22 @@ test("finds digits repeated in a row, column or box", () => {
   assert.deepEqual(findRepeats(put({ 0: 5, 8: 5 })), new Set([0, 8]));
   assert.deepEqual(findRepeats(put({ 0: 5, 72: 5 })), new Set([0, 72]));
   assert.deepEqual(findRepeats(put({ 0: 5, 20: 5, 40: 5 })), new Set([0, 20]));
+});
+
+test("an X in front makes the diagonals count", () => {
+  assert.equal(readPuzzle(`https://rsdoku.vercel.app/#puzzle=X${PUZZLE}`), `X${PUZZLE}`);
+  assert.equal(readPuzzle(`X ${PUZZLE.replaceAll("0", ".")}\n`), `X${PUZZLE}`);
+  assert.equal(readPuzzle(`${PUZZLE}X`), undefined);
+  assert.deepEqual(splitPuzzle(PUZZLE), { isDiagonal: false, cells: PUZZLE });
+  assert.deepEqual(splitPuzzle(`X${PUZZLE}`), { isDiagonal: true, cells: PUZZLE });
+  assert.deepEqual([0, 8, 40, 1, 72].map(diagonalsAt), [[0], [1], [0, 1], [], [1]]);
+  const put = (cells) => Array.from({ length: 81 }, (_, index) => cells[index] ?? 0).join("");
+  assert.equal(findRepeats(put({ 0: 5, 40: 5 })).size, 0);
+  assert.deepEqual(findRepeats(`X${put({ 0: 5, 40: 5, 72: 5 })}`), new Set([0, 40, 72]));
+  // The corners are in no other unit of the center.
+  const digits = [...put({ 0: 1, 8: 2, 72: 3, 80: 4 })].map(Number);
+  assert.equal(easiestCell(digits, true), 40);
+  assert.notEqual(easiestCell(digits), 40);
 });
 
 test("picks the cell with the fewest choices", () => {

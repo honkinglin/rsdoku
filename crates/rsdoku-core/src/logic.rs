@@ -1,7 +1,7 @@
 //! Solving the way people do: one explainable step at a time.
 
 use crate::solver::has_unique_solution;
-use crate::{Board, Digit, DigitSet, Position};
+use crate::{Board, Digit, DigitSet, Position, Rules};
 
 /// A way of reasoning about the board, from easiest to hardest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -81,7 +81,7 @@ impl Technique {
     ];
 }
 
-/// A row, column or box, each numbered from zero.
+/// A row, column, box or diagonal, each numbered from zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Unit {
     /// A row, from the top.
@@ -90,22 +90,20 @@ pub enum Unit {
     Col(usize),
     /// A 3×3 box, left to right, then top to bottom.
     Box(usize),
+    /// A long diagonal: first the one from the top left, then the one from the
+    /// top right. Only counts with [`Rules::Diagonal`](crate::Rules::Diagonal).
+    Diagonal(usize),
 }
 
 impl Unit {
-    /// All 27 units: rows, then columns, then boxes.
-    pub fn all() -> impl Iterator<Item = Self> {
-        let rows = (0..9).map(Self::Row);
-        rows.chain((0..9).map(Self::Col))
-            .chain((0..9).map(Self::Box))
-    }
-
     /// Whether `pos` lies in this unit.
     pub const fn contains(self, pos: Position) -> bool {
         match self {
             Self::Row(row) => pos.row() == row,
             Self::Col(col) => pos.col() == col,
             Self::Box(index) => pos.box_index() == index,
+            Self::Diagonal(0) => pos.row() == pos.col(),
+            Self::Diagonal(_) => pos.row() + pos.col() == 8,
         }
     }
 
@@ -115,6 +113,8 @@ impl Unit {
             Self::Row(row) => Position::new(row, i),
             Self::Col(col) => Position::new(i, col),
             Self::Box(index) => Position::new(index / 3 * 3 + i / 3, index % 3 * 3 + i % 3),
+            Self::Diagonal(0) => Position::new(i, i),
+            Self::Diagonal(_) => Position::new(i, 8 - i),
         })
     }
 }
@@ -256,6 +256,10 @@ impl Candidates {
         }
     }
 
+    fn peers(&self, pos: Position) -> impl Iterator<Item = Position> + use<> {
+        self.board.rules().peers(pos)
+    }
+
     const fn get(&self, pos: Position) -> DigitSet {
         self.cells[pos.index()]
     }
@@ -264,7 +268,7 @@ impl Candidates {
         if let Some((pos, digit)) = step.placement() {
             self.board.set(pos, Some(digit));
             self.cells[pos.index()] = DigitSet::EMPTY;
-            for peer in pos.peers() {
+            for peer in self.peers(pos) {
                 self.cells[peer.index()].remove(digit);
             }
         }
@@ -341,7 +345,8 @@ impl Candidates {
     fn hidden_singles(&self) -> impl Iterator<Item = Step> + '_ {
         // Boxes first: they are the easiest to scan by eye.
         let boxes = (0..9).map(Unit::Box);
-        let units = boxes.chain(Unit::all().take(18));
+        let others = self.board.rules().units();
+        let units = boxes.chain(others.filter(|unit| !matches!(unit, Unit::Box(_))));
         units
             .flat_map(|unit| Digit::all().map(move |digit| (unit, digit)))
             .filter_map(|(unit, digit)| {
@@ -370,12 +375,17 @@ impl Candidates {
 
     fn locked_candidates(&self) -> Vec<Step> {
         let mut steps = Vec::new();
-        for (from, digit) in Unit::all().flat_map(|u| Digit::all().map(move |d| (u, d))) {
+        for (from, digit) in self
+            .board
+            .rules()
+            .units()
+            .flat_map(|u| Digit::all().map(move |d| (u, d)))
+        {
             let cells = self.places(from, digit);
             if cells.is_empty() {
                 continue;
             }
-            for to in Unit::all().filter(|&to| to != from) {
+            for to in self.board.rules().units().filter(|&to| to != from) {
                 if !cells.iter().all(|&pos| to.contains(pos)) {
                     continue;
                 }
@@ -398,7 +408,7 @@ impl Candidates {
     fn naked_subsets(&self, technique: Technique) -> Vec<Step> {
         let size = subset_size(technique);
         let mut steps = Vec::new();
-        for unit in Unit::all() {
+        for unit in self.board.rules().units() {
             let open: Vec<_> = unit
                 .cells()
                 .filter(|&pos| (1..=size).contains(&self.get(pos).len()))
@@ -428,7 +438,7 @@ impl Candidates {
     fn hidden_subsets(&self, technique: Technique) -> Vec<Step> {
         let size = subset_size(technique);
         let mut steps = Vec::new();
-        for unit in Unit::all() {
+        for unit in self.board.rules().units() {
             let open: Vec<_> = Digit::all()
                 .filter(|&digit| (1..=size).contains(&self.places(unit, digit).len()))
                 .collect();
@@ -550,8 +560,8 @@ impl Candidates {
         for pivot in Position::all().filter(|&pos| self.get(pos).len() == 2) {
             let pair = self.get(pivot);
             // Cells that share exactly one of the two digits.
-            let wings: Vec<_> = pivot
-                .peers()
+            let wings: Vec<_> = self
+                .peers(pivot)
                 .filter(|&pos| self.get(pos).len() == 2 && self.get(pos).union(pair).len() == 3)
                 .collect();
             for (index, &a) in wings.iter().enumerate() {
@@ -582,8 +592,8 @@ impl Candidates {
         let mut steps = Vec::new();
         for pivot in Position::all().filter(|&pos| self.get(pos).len() == 3) {
             let digits = self.get(pivot);
-            let wings: Vec<_> = pivot
-                .peers()
+            let wings: Vec<_> = self
+                .peers(pivot)
                 .filter(|&pos| self.get(pos).len() == 2 && self.get(pos).union(digits) == digits)
                 .collect();
             for (index, &a) in wings.iter().enumerate() {
@@ -593,7 +603,7 @@ impl Candidates {
                         continue;
                     }
                     let mut removed = self.removable_from_both(a, b, shared);
-                    removed.retain(|&(pos, _)| pivot.peers().any(|peer| peer == pos));
+                    removed.retain(|&(pos, _)| self.peers(pivot).any(|peer| peer == pos));
                     if !removed.is_empty() {
                         steps.push(Step {
                             technique: Technique::XyzWing,
@@ -626,7 +636,13 @@ impl Candidates {
                         continue;
                     };
                     let others = [beside, above, opposite];
-                    if same_box[0] == same_box[1]
+                    // Nor on a diagonal that counts, where the swap would show.
+                    let on_diagonal = self.board.rules() == Rules::Diagonal
+                        && [last, beside, above, opposite]
+                            .iter()
+                            .any(|&pos| (0..2).any(|index| Unit::Diagonal(index).contains(pos)));
+                    if on_diagonal
+                        || same_box[0] == same_box[1]
                         || others.iter().any(|&pos| self.givens.get(pos).is_some())
                     {
                         continue;
@@ -661,7 +677,7 @@ impl Candidates {
         let mut steps = Vec::new();
         for digit in Digit::all() {
             let mut links = vec![Vec::new(); 81];
-            for unit in Unit::all() {
+            for unit in self.board.rules().units() {
                 if let [a, b] = self.places(unit, digit)[..] {
                     links[a.index()].push(b);
                     links[b.index()].push(a);
@@ -697,7 +713,7 @@ impl Candidates {
                 // Each cell comes with the digit it holds if the first one does
                 // not hold the shared digit.
                 let next = |&(pos, holds): &(Position, DigitSet)| {
-                    pos.peers()
+                    self.peers(pos)
                         .filter(|&peer| self.get(peer).len() == 2)
                         .map(|peer| (peer, left(peer, holds)))
                         .filter(|(_, others)| others.len() == 1)
@@ -755,8 +771,8 @@ impl Candidates {
         b: Position,
         digits: DigitSet,
     ) -> Vec<(Position, DigitSet)> {
-        a.peers()
-            .filter(|&pos| pos != b && b.peers().any(|peer| peer == pos))
+        self.peers(a)
+            .filter(|&pos| pos != b && self.peers(b).any(|peer| peer == pos))
             .map(|pos| (pos, self.get(pos).intersection(digits)))
             .filter(|(_, digits)| !digits.is_empty())
             .collect()

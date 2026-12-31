@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use rsdoku_core::{Board, Digit, DigitSet, ParseBoardError, Position};
+use rsdoku_core::{Board, Digit, DigitSet, ParseBoardError, Position, Rules};
 
 const SOLVED: &str =
     "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
@@ -25,8 +25,12 @@ fn out_of_range_values_are_rejected() {
 fn positions_round_trip_and_have_twenty_peers() {
     for (index, pos) in Position::all().enumerate() {
         assert_eq!(pos.index(), index);
-        assert_eq!(pos.peers().count(), 20);
-        assert!(pos.peers().all(|peer| peer.peers().any(|p| p == pos)));
+        assert_eq!(Rules::Classic.peers(pos).count(), 20);
+        assert!(
+            Rules::Classic
+                .peers(pos)
+                .all(|peer| Rules::Classic.peers(peer).any(|p| p == pos))
+        );
     }
     assert_eq!(pos(4, 7).box_index(), 5);
 }

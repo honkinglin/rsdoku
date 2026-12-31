@@ -523,18 +523,19 @@ body:not(.solved) #board .cell[data-color][aria-selected="true"] {
   background: var(--alternate);
 }
 
-.grid:has(.chain) {
+.grid:has(.chain, .diagonals) {
   position: relative;
   isolation: isolate;
 }
 
-/* The line is above the colors of the cells, and below what is in them. */
-.grid:has(.chain) :is(.digit, .note) {
+/* Lines are above the colors of the cells, and below what is in them. */
+.grid:has(.chain, .diagonals) :is(.digit, .note) {
   position: relative;
   z-index: 1;
 }
 
-.chain {
+.chain,
+.diagonals {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -543,6 +544,16 @@ body:not(.solved) #board .cell[data-color][aria-selected="true"] {
   stroke: var(--chain);
   stroke-width: 0.08;
   pointer-events: none;
+}
+
+/* Gaps in the middle of each cell leave the digits clear. A cell is 1.4142
+   from corner to corner. */
+.diagonals {
+  stroke: var(--quiet);
+  stroke-dasharray: 0.64 0.7742;
+  stroke-dashoffset: 0.32;
+  stroke-width: 0.045;
+  opacity: 0.75;
 }
 
 .cell.right {
@@ -1422,13 +1433,28 @@ dialog h2 {
   opacity: 0.35;
 }
 
-#skill-list {
+#modes-dialog section {
+  display: grid;
+  gap: 8px;
+}
+
+#modes-dialog h3 {
+  font-size: 16px;
+}
+
+#skill-list,
+#diagonal-levels {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-#skill-list button {
+#diagonal-levels {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#skill-list button,
+#diagonal-levels button {
   padding-inline: 6px;
 }
 

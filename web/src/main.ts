@@ -59,6 +59,7 @@ function openPage() {
   if (document.querySelector("#lesson")) return import("./learn");
   if (document.querySelector("#solving")) return import("./solver");
   if (document.querySelector("#sheets")) return import("./print");
+  if (document.querySelector("#missing")) return import("./missing");
   return import("./play");
 }
 

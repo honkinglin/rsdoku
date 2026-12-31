@@ -680,6 +680,11 @@ a.button {
   margin-top: 40px;
 }
 
+.about h1 {
+  font-size: 28px;
+  line-height: 1.3;
+}
+
 .about h2 {
   margin-top: 12px;
   font-size: 19px;
@@ -947,6 +952,19 @@ select {
   display: grid;
   gap: 32px;
   margin-top: 24px;
+}
+
+/* Until they are there, so that what follows does not jump. */
+.boards:empty {
+  min-height: 100vh;
+}
+
+#print-page #status {
+  min-height: 1.6em;
+}
+
+#print-page #status:empty {
+  display: block;
 }
 
 .boards h2 {

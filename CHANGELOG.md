@@ -14,6 +14,8 @@
   step explained, or just the answer. It says so if the puzzle has a mistake.
 - Puzzles to print from the website, one to six on a page, with the answers on
   pages of their own.
+- The website loads faster on a first visit, and pages no longer jump while they
+  do. Wrong addresses lead to a page that helps you on.
 - The website is now at <https://rsdoku.vercel.app>, where it counts visits
   without cookies. Links shared from the terminal lead there. The old address
   still works, but games and statistics do not move between the two.

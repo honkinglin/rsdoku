@@ -13,7 +13,7 @@ import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint
 import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
 import { CATEGORIES, LEVELS } from "./levels";
-import { lessonUrl, siteUrl } from "./links";
+import { lessonUrl, localizeLinks } from "./links";
 import { pop, shake, sweep } from "./motion";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { addWin, currentStreak, formatTime } from "./stats";
@@ -563,14 +563,7 @@ export function applyLanguage() {
   board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
   keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("a.to-lessons")) {
-    link.href = lessonUrl();
-  }
-  for (const name of ["solver", "print"]) {
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(`a.to-${name}`)) {
-      link.href = siteUrl(`${pick("zh", "en")}/${name}/`);
-    }
-  }
+  localizeLinks();
   if (session) gameChanged();
 }
 

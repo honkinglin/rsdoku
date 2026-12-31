@@ -8,7 +8,8 @@ import { buildPages, buildSitemap, renderPage } from "../src/pages.ts";
 import { Technique } from "../wasm/rsdoku_wasm.js";
 
 const template = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const pages = buildPages(template);
+const all = buildPages(template);
+const pages = all.filter(({ file }) => file !== "404.html");
 const SITE = "https://rsdoku.vercel.app/";
 const addressOf = (file) => new URL(file.replace(/index\.html$/, ""), SITE).href;
 const addresses = new Set(pages.map(({ file }) => addressOf(file)));
@@ -70,4 +71,20 @@ test("every technique in a hint has a lesson", () => {
   }
   assert.equal(lessonFor(Technique.XWing), "x-wing");
   assert.equal(lessonFor(Technique.HiddenTriple), "hidden-pair");
+});
+
+test("pages ask for their files at once", () => {
+  const files = { play: ["a/play.js", "a/x.wasm"], learn: ["a/learn.js"], solver: [], print: [] };
+  const built = new Map(buildPages(template, files).map(({ file, html }) => [file, html]));
+  assert.match(built.get("index.html"), /modulepreload" crossorigin href="\.\/a\/play\.js"/);
+  assert.match(built.get("index.html"), /as="fetch" type="application\/wasm" crossorigin href="\.\/a\/x\.wasm"/);
+  assert.match(built.get("en/learn/x-wing/index.html"), /href="\.\.\/\.\.\/\.\.\/a\/learn\.js"/);
+});
+
+test("the page for wrong addresses works from any folder", () => {
+  const { html } = all.find(({ file }) => file === "404.html");
+  assert.ok(html.indexOf("<base") < html.indexOf("<link"));
+  assert.match(html, /noindex/);
+  assert.doesNotMatch(html, /href="#|canonical|undefined/);
+  assert.doesNotMatch(buildSitemap(), /404/);
 });

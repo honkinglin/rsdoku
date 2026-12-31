@@ -74,13 +74,18 @@ const HOME_TITLE = "Sudoku 数独 | rsdoku";
 const HOME_DESCRIPTION =
   "Play Sudoku free, with hints that explain their reasoning, a daily puzzle and lessons from the rules to expert techniques. 免费在线数独，提示会讲清楚理由，还有每日一题和从规则到高级技巧的教程。";
 
+/** For each script that a page loads after the first, the files it takes. The
+    page asks for them at once, instead of finding out one by one. */
+export type Preloads = Record<"play" | Page["section"], string[]>;
+
 /** All pages, as files to write next to index.html. */
-export function buildPages(template: string): { file: string; html: string }[] {
+export function buildPages(template: string, preloads?: Preloads): { file: string; html: string }[] {
   return [
-    { file: "index.html", html: renderHome(template) },
+    { file: "index.html", html: preload(renderHome(template), preloads?.play, "./") },
+    { file: "404.html", html: renderMissing(template) },
     ...PAGES.map((page) => ({
       file: `${pathOf(page)}index.html`,
-      html: renderOther(template, page),
+      html: preload(renderOther(template, page), preloads?.[page.section], rootOf(page)),
     })),
   ];
 }
@@ -105,6 +110,47 @@ export function buildRobots(): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`;
 }
 
+/** The way from a page to the home page. */
+function rootOf(page: Page): string {
+  return "../".repeat(pathOf(page).split("/").length - 1);
+}
+
+function preload(html: string, files: string[] = [], root: string): string {
+  const links = files.map((file) =>
+    file.endsWith(".wasm")
+      ? `<link rel="preload" as="fetch" type="application/wasm" crossorigin href="${root}${file}" />`
+      : `<link rel="modulepreload" crossorigin href="${root}${file}" />`,
+  );
+  return html.replace("  </head>", () => [...links.map((link) => `    ${link}\n`), "  </head>"].join(""));
+}
+
+/** The page for addresses that lead nowhere. It can show up in any folder, so
+    links start from the home page. */
+function renderMissing(template: string): string {
+  const text = ([chinese, english]: Bilingual) => `<span lang="zh">${chinese}</span><span lang="en">${english}</span>`;
+  const link = (href: string, kind: string, words: Bilingual) => `<li><a href="${href}"${kind}>${text(words)}</a></li>`;
+  const base = `<base href="/" />
+    <script>
+      // The copy on GitHub Pages is in a folder.
+      if (location.hostname.endsWith(".github.io")) document.querySelector("base").href = "/rsdoku/";
+    </script>`;
+  return fill(template, "about", '<title>404 | rsdoku</title>\n    <meta name="robots" content="noindex" />')
+    .replace('<meta charset="utf-8" />', (meta) => `${meta}\n    ${base}`)
+    .replace(/ *<!-- play -->[^]*?<!-- \/play -->\n/g, "")
+    .replace(/href="(#play|#daily)"/g, 'href="./$1"')
+    .replace(/ *<!-- other -->\n/, () => `      <div id="missing" class="about">
+        <h1>${text(["找不到这个页面", "Page not found"])}</h1>
+        <p>${text(["网址可能打错了，或者页面已经移走。可以从这里继续：", "The address may be mistyped, or the page has moved. You can go on from here:"])}</p>
+        <ul>
+          ${link("./#play", "", ["玩数独", "Play Sudoku"])}
+          ${link("./en/learn/", ' class="to-lessons"', ["学数独", "Learn Sudoku"])}
+          ${link("./en/solver/", ' class="to-solver"', ["解题器", "Solve a puzzle"])}
+          ${link("./en/print/", ' class="to-print"', ["打印数独", "Print puzzles"])}
+        </ul>
+      </div>
+`);
+}
+
 function renderHome(template: string): string {
   const about = renderAbout(HOME_TITLE, HOME_DESCRIPTION, "");
   return fill(template, "about", about).replace(/ *<!-- (\/?play|other) -->\n/g, "");
@@ -112,7 +158,7 @@ function renderHome(template: string): string {
 
 function renderOther(template: string, page: Page): string {
   const { language, name } = page;
-  const root = "../".repeat(pathOf(page).split("/").length - 1);
+  const root = rootOf(page);
   const pick: Pick = ([chinese, english]) => escape(language === "zh" ? chinese : english);
   const other = pathOf({ language: language === "zh" ? "en" : "zh", name });
   const translations = LANGUAGES.map((language) => pathOf({ language, name })).map(
@@ -291,7 +337,7 @@ function renderPrint(pick: Pick, link: (name: string) => string): string {
         <div class="print-setup">
           <h1>${pick(["打印数独", "Print Sudoku puzzles"])}</h1>
           <div id="levels" role="group">
-            ${levels.map((level, value) => `<button type="button" value="${value}">${pick(level)}</button>`).join("\n            ")}
+            ${levels.map((level, value) => `<button type="button" value="${value}" aria-pressed="${value === 1}">${pick(level)}</button>`).join("\n            ")}
           </div>
           <div class="choices">
             <label>${pick(["每页题数", "Puzzles on a page"])} <select id="per-page">${options([1, 2, 4, 6], 4)}</select></label>
@@ -304,7 +350,7 @@ function renderPrint(pick: Pick, link: (name: string) => string): string {
           </div>
           <p id="status" role="status"></p>
         </div>
-        <div id="sheets"></div>
+        <div id="sheets"><div class="sheet"></div><div class="sheet"></div></div>
         <section class="about">
           <h2>${pick(["小提示", "Good to know"])}</h2>
           <ul>

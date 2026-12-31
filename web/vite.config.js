@@ -5,11 +5,12 @@ import { defineConfig } from "vite";
 import { buildPages, buildRobots, buildSitemap, renderPage } from "./src/pages.ts";
 
 /** Files that the site does not need itself. */
-const ONLINE_ONLY = ["sw.js", "preview.png", "robots.txt", "sitemap.xml"];
+const ONLINE_ONLY = ["404.html", "sw.js", "preview.png", "robots.txt", "sitemap.xml"];
 
 /** Makes all pages out of index.html, see src/pages.ts. */
 function pages() {
   let outDir;
+  let preloads;
   return {
     name: "pages",
     configResolved(config) {
@@ -20,13 +21,31 @@ function pages() {
       handler: (html, { server, originalUrl }) =>
         server ? renderPage(html, originalUrl ?? "/") : html,
     },
+    generateBundle(_, bundle) {
+      const files = Object.values(bundle);
+      const wasm = files.find(({ fileName }) => fileName.endsWith(".wasm")).fileName;
+      const chunkOf = (name) => files.find((file) => file.facadeModuleId?.endsWith(`/src/${name}.ts`));
+      const first = files.find(({ isEntry }) => isEntry);
+      const withImports = (fileName, found = new Set()) => {
+        if (found.has(fileName) || fileName === first.fileName) return found;
+        found.add(fileName);
+        for (const other of bundle[fileName].imports) withImports(other, found);
+        return found;
+      };
+      preloads = Object.fromEntries(
+        ["play", "learn", "solver", "print"].map((name) => [
+          name,
+          [...withImports(chunkOf(name).fileName), wasm],
+        ]),
+      );
+    },
     closeBundle() {
       const write = (file, text) => {
         mkdirSync(dirname(join(outDir, file)), { recursive: true });
         writeFileSync(join(outDir, file), text);
       };
       const template = readFileSync(join(outDir, "index.html"), "utf8");
-      for (const { file, html } of buildPages(template)) write(file, html);
+      for (const { file, html } of buildPages(template, preloads)) write(file, html);
       write("sitemap.xml", buildSitemap());
       write("robots.txt", buildRobots());
     },

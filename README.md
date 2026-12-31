@@ -28,6 +28,8 @@ hints that explain their reasoning.
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links.** Everyone gets the same puzzle each day, in the
   browser and the terminal, and any puzzle can be shared as a link.
+- **Calendar.** In the browser, see which daily puzzles you solved and catch up on
+  earlier days.
 - **Times and statistics.** See your best times without hints, and how many daily
   puzzles you solved in a row. The browser and the terminal each keep their own.
 - **Dark mode** in the browser, following your system or your choice.

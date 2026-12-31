@@ -16,6 +16,8 @@
   pages of their own.
 - The website loads faster on a first visit, and pages no longer jump while they
   do. Wrong addresses lead to a page that helps you on.
+- A calendar of daily puzzles on the website. It marks the days you solved and
+  opens earlier ones, which do not count towards days in a row.
 - The website is now at <https://rsdoku.vercel.app>, where it counts visits
   without cookies. Links shared from the terminal lead there. The old address
   still works, but games and statistics do not move between the two.

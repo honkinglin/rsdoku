@@ -1,8 +1,10 @@
 import { Game } from "../wasm/rsdoku_wasm.js";
+import { isDate } from "./dates";
 import { type Stats, parseStats } from "./stats";
 
-/** The daily puzzle is kept apart, so that it never replaces another game. */
-export type Slot = "free" | "daily";
+/** Games that are kept apart, so that none replaces another: today's puzzle, one
+    from an earlier day, and one that has nothing to do with days. */
+export type Slot = "free" | "daily" | "past";
 
 export interface Session {
   slot: Slot;
@@ -17,7 +19,11 @@ export interface Session {
   counted?: boolean;
 }
 
-const KEYS: Record<Slot, string> = { free: "rsdoku.game", daily: "rsdoku.daily" };
+const KEYS: Record<Slot, string> = {
+  free: "rsdoku.game",
+  daily: "rsdoku.daily",
+  past: "rsdoku.past",
+};
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
 const LEARNED_KEY = "rsdoku.learned";
@@ -55,7 +61,7 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
     const text = localStorage.getItem(KEYS[slot]);
     if (text === null) return "none";
     const { game: savedGame, date, seconds, hinted, counted } = JSON.parse(text);
-    if (slot === "daily" && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "unreadable";
+    if (slot !== "free" && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
     const untouched = !game.canUndo() && !game.canRedo();
     return {
@@ -74,7 +80,8 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
 /** The slot played most recently. */
 export function lastSlot(): Slot {
   try {
-    return localStorage.getItem(LAST_SLOT_KEY) === "daily" ? "daily" : "free";
+    const slot = localStorage.getItem(LAST_SLOT_KEY);
+    return slot === "daily" || slot === "past" ? slot : "free";
   } catch {
     return "free";
   }

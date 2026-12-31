@@ -66,7 +66,10 @@
             <button type="button" value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
             <button type="button" value="3"><span lang="zh">专家</span><span lang="en">Expert</span></button>
           </div>
-          <button id="today" type="button" hidden><span lang="zh">做今天的题</span><span lang="en">Play today’s puzzle</span></button>
+          <div class="day-tools">
+            <button id="today" type="button" hidden><span lang="zh">回到今天</span><span lang="en">Today</span></button>
+            <button id="calendar" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></svg><span lang="zh">日历</span><span lang="en">Calendar</span></button>
+          </div>
         </div>
 
         <div id="board" class="grid" role="grid"></div>
@@ -149,6 +152,23 @@
     </dialog>
 
     <!-- play -->
+    <dialog id="calendar-dialog" aria-labelledby="month">
+      <form method="dialog">
+        <div class="month-head">
+          <button id="month-previous" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg></button>
+          <h2 id="month" aria-live="polite"></h2>
+          <button id="month-next" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
+        </div>
+        <div>
+          <div id="weekdays" aria-hidden="true"></div>
+          <div id="days"></div>
+        </div>
+        <p id="month-count"></p>
+        <p class="small"><span lang="zh">可以补做以前的题，但不计入连续天数。</span><span lang="en">You can catch up on earlier days, but they do not count towards days in a row.</span></p>
+        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
+      </form>
+    </dialog>
+
     <dialog id="replace-dialog" aria-labelledby="replace-title">
       <form method="dialog">
         <h2 id="replace-title"></h2>

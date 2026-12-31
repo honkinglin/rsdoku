@@ -1,4 +1,5 @@
-// Imports nothing, so that the tests can load it without a build.
+// Works without a browser or a build, for the tests.
+import { addDays, isDate } from "./dates.ts";
 
 export type Category = "easy" | "normal" | "hard" | "expert" | "daily";
 
@@ -12,6 +13,8 @@ export interface Stats {
   tallies: Record<Category, Tally>;
   /** Daily puzzles solved on days in a row, up to and including `last`. */
   streak: { last: string; length: number; longest: number };
+  /** The days whose puzzles were solved, in order. */
+  days: string[];
 }
 
 export interface Win {
@@ -21,6 +24,8 @@ export interface Win {
   hinted: boolean;
   /** The day of a daily puzzle, as YYYY-MM-DD. */
   date?: string;
+  /** Whether it was only begun on a later day. */
+  late?: boolean;
 }
 
 export function noStats(): Stats {
@@ -33,6 +38,7 @@ export function noStats(): Stats {
       daily: { solved: 0 },
     },
     streak: { last: "", length: 0, longest: 0 },
+    days: [],
   };
 }
 
@@ -55,20 +61,33 @@ export function parseStats(text: string | null): Stats {
     if (isCount(best)) stats.tallies[category].best = best;
   }
   const { last, length, longest } = saved?.streak ?? {};
-  if (/^\d{4}-\d{2}-\d{2}$/.test(last) && isCount(length) && isCount(longest)) {
+  if (isDate(last) && isCount(length) && isCount(longest)) {
     stats.streak = { last, length, longest };
   }
+  // Before the days were kept, the streak still says which ones were last.
+  const { days = daysOf(stats.streak) } = saved ?? {};
+  if (Array.isArray(days)) stats.days = [...new Set(days.filter(isDate))].sort();
   return stats;
 }
 
-/** Adds a win. Returns whether it beat an earlier best time. */
-export function addWin(stats: Stats, { category, seconds, hinted, date }: Win): boolean {
+function daysOf({ last, length }: Stats["streak"]): string[] {
+  // A damaged length must not fill the memory.
+  return Array.from({ length: Math.min(length, 3660) }, (_, index) => addDays(last, -index));
+}
+
+/** Adds a win. Returns whether it beat an earlier best time. A daily puzzle
+    only counts the first time. */
+export function addWin(stats: Stats, { category, seconds, hinted, date, late }: Win): boolean {
+  if (date !== undefined) {
+    if (stats.days.includes(date)) return false;
+    stats.days = [...stats.days, date].sort();
+  }
   const tally = stats.tallies[category];
   tally.solved += 1;
 
   const { streak } = stats;
-  if (category === "daily" && date !== undefined && date > streak.last) {
-    streak.length = date === dayAfter(streak.last) ? streak.length + 1 : 1;
+  if (date !== undefined && !late && date > streak.last) {
+    streak.length = date === addDays(streak.last, 1) ? streak.length + 1 : 1;
     streak.longest = Math.max(streak.longest, streak.length);
     streak.last = date;
   }
@@ -83,13 +102,7 @@ export function addWin(stats: Stats, { category, seconds, hinted, date }: Win): 
 
 /** The streak that solving today's puzzle would continue or has continued. */
 export function currentStreak({ streak }: Stats, today: string): number {
-  return streak.last === today || dayAfter(streak.last) === today ? streak.length : 0;
-}
-
-function dayAfter(date: string): string {
-  const time = Date.parse(`${date}T00:00:00Z`);
-  // In UTC, where every day has 24 hours.
-  return Number.isNaN(time) ? "" : new Date(time + 86_400_000).toISOString().slice(0, 10);
+  return streak.last === today || addDays(streak.last, 1) === today ? streak.length : 0;
 }
 
 /** Such as 4:05 or 1:02:03. */

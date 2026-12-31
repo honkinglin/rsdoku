@@ -1,5 +1,7 @@
 import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
+import { openCalendar, startCalendar } from "./calendar";
 import { dailyPuzzle, nameDate, today } from "./daily";
+import { FIRST_DAY, isDate } from "./dates";
 import { element, onChoice } from "./dom";
 import {
   buildGrid,
@@ -147,11 +149,12 @@ function countWin(): Win | null {
   const { game, slot, seconds, hinted = false, date } = session;
   if (!game.isSolved() || session.counted) return null;
   session.counted = true;
-  const category = slot === "daily" ? "daily" : CATEGORIES[difficulty];
+  const category = date ? "daily" : CATEGORIES[difficulty];
+  const late = slot === "past";
   const stats = readStats();
-  const isRecord = addWin(stats, { category, seconds, hinted, date });
+  const isRecord = addWin(stats, { category, seconds, hinted, date, late });
   storeStats(stats);
-  const days = date ? currentStreak(stats, date) : 0;
+  const days = date && !late ? currentStreak(stats, date) : 0;
   let news = "";
   if (isRecord) news = pick("，新纪录！", " A new best!");
   else if (days > 1) news = pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`);
@@ -159,7 +162,7 @@ function countWin(): Win | null {
 }
 
 function showWin({ isRecord, best, days }: Win) {
-  const { seconds, hinted, date } = session;
+  const { seconds, hinted, date, slot } = session;
   const time = element("win-time");
   time.hidden = seconds === undefined;
   time.textContent = formatTime(seconds ?? 0);
@@ -173,14 +176,17 @@ function showWin({ isRecord, best, days }: Win) {
   else if (best !== undefined) news.push(pick("最佳 ", "Best ") + formatTime(best));
   if (days > 1) news.push(pick(`连续 ${days} 天`, `${days} days in a row`));
   element("win-news").textContent = news.join(pick("，", ". "));
-  element("win-again").textContent = date
-    ? pick("去玩经典数独", "Play classic Sudoku")
-    : pick("再来一局", "Play another");
+  element("win-again").textContent = {
+    free: pick("再来一局", "Play another"),
+    daily: pick("去玩经典数独", "Play classic Sudoku"),
+    past: pick("再挑一天", "Choose another day"),
+  }[slot];
   winDialog.showModal();
 }
 
 function onWinChoice(choice: string) {
   if (choice === "again" && session.slot === "daily") location.hash = "#play";
+  else if (choice === "again" && session.slot === "past") openCalendar(session.date);
   else if (choice === "again") openNew(difficulty);
   else if (choice === "share") void sharePuzzle();
 }
@@ -244,6 +250,49 @@ function openDaily() {
   open(typeof saved === "object" && saved.date === today() ? saved : dailyPuzzle(today()));
 }
 
+/** Opens the puzzle of an earlier day, asking first if it would replace another
+    one that is unfinished. */
+function openPast(date: string) {
+  if (session?.date === date) return;
+  if (session) storeTime(session);
+  // One that was begun on its day, and is not finished yet.
+  for (const saved of [restore("daily"), restore("past")]) {
+    if (typeof saved !== "object") continue;
+    if (saved.date === date) {
+      open(saved);
+      return;
+    }
+    if (saved.slot === "daily" || !isUnfinished(saved)) {
+      saved.game.free();
+      continue;
+    }
+    // The question is about this one, so it has to be on the board.
+    if (session?.date === saved.date) saved.game.free();
+    else open(saved);
+    history.replaceState(null, "", `#daily/${saved.date}`);
+    askToReplace(
+      pick(`改做${nameDate(date)}的题？`, `Play the puzzle of ${nameDate(date)}?`),
+      pick("改做这天", "Play it"),
+      () => {
+        open(dailyPuzzle(date));
+        history.replaceState(null, "", `#daily/${date}`);
+      },
+    );
+    return;
+  }
+  open(dailyPuzzle(date));
+}
+
+function openToday() {
+  openDaily();
+  location.hash = "#daily";
+}
+
+function pickDay(date: string) {
+  if (date === today()) openToday();
+  else location.hash = `#daily/${date}`;
+}
+
 /** Whether there is progress that a new game would throw away. */
 function isUnfinished({ game }: Session): boolean {
   return (game.canUndo() || game.canRedo()) && !game.isSolved();
@@ -297,15 +346,16 @@ function onReplaceChoice(choice: string) {
 /** Opens what the address bar names. */
 function route() {
   openLink();
-  const [name, lesson] = location.hash.slice(1).split("/");
+  const [name, detail] = location.hash.slice(1).split("/");
   if (name === "learn") {
     // Lessons used to be part of this page.
-    location.replace(lessonUrl(lesson));
+    location.replace(lessonUrl(detail));
     return;
   }
   const page = name === "daily" ? "daily" : "play";
   if (page === "play" && session?.slot !== "free") openFree();
-  if (page === "daily" && session?.slot !== "daily") openDaily();
+  if (page === "daily" && isDate(detail) && detail >= FIRST_DAY && detail < today()) openPast(detail);
+  else if (page === "daily" && session?.slot !== "daily") openDaily();
   for (const link of document.querySelectorAll<HTMLElement>("#site-nav a")) {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -317,15 +367,16 @@ function route() {
     puzzle, even if it was started before midnight. */
 function resumeDaily() {
   if (!["", "#daily"].includes(location.hash)) return;
-  if (location.hash === "" && lastSlot() !== "daily") return;
-  const saved = restore("daily");
+  if (location.hash === "" && lastSlot() === "free") return;
+  const slot = location.hash === "" ? lastSlot() : "daily";
+  const saved = restore(slot);
   if (typeof saved !== "object") return;
   if (!isUnfinished(saved)) {
     saved.game.free();
     return;
   }
   open(saved);
-  history.replaceState(null, "", "#daily");
+  history.replaceState(null, "", slot === "past" ? `#daily/${saved.date}` : "#daily");
 }
 
 function showHint() {
@@ -482,6 +533,7 @@ function renderHead(date: string | undefined) {
     button.setAttribute("aria-pressed", String(!date && Number(button.value) === difficulty));
   }
   element("new").hidden = !!date;
+  element("calendar").hidden = !date;
   element("today").hidden = !date || date === today();
   const title = element("play-title");
   title.classList.toggle("hidden-text", !date);
@@ -489,7 +541,7 @@ function renderHead(date: string | undefined) {
     title.textContent = pick("数独", "Sudoku");
     return;
   }
-  const days = currentStreak(readStats(), today());
+  const days = date === today() ? currentStreak(readStats(), date) : 0;
   title.textContent =
     pick("每日一题，", "Daily puzzle, ") +
     nameDate(date) +
@@ -583,7 +635,9 @@ export async function start() {
   element("share").addEventListener("click", sharePuzzle);
   element("erase").addEventListener("click", erase);
   element("new").addEventListener("click", () => startLevel(difficulty));
-  element("today").addEventListener("click", openDaily);
+  element("today").addEventListener("click", openToday);
+  element("calendar").addEventListener("click", () => openCalendar(session.date));
+  startCalendar(pickDay);
   for (const button of levels.querySelectorAll("button")) {
     button.addEventListener("click", () => startLevel(Number(button.value)));
   }

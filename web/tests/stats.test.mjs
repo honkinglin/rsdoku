@@ -45,3 +45,29 @@ test("times", () => {
     "0:00", "0:09", "1:05", "59:59", "1:00:00", "1:02:03",
   ]);
 });
+
+test("days are remembered, and count once", () => {
+  const stats = noStats();
+  addWin(stats, daily("2028-03-05"));
+  addWin(stats, { ...daily("2028-03-03"), late: true });
+  assert.deepEqual(stats.days, ["2028-03-03", "2028-03-05"]);
+  assert.equal(addWin(stats, { ...daily("2028-03-03"), seconds: 1, late: true }), false);
+  assert.deepEqual(stats.tallies.daily, { solved: 2, best: 60 });
+  assert.deepEqual(parseStats(JSON.stringify(stats)), stats);
+});
+
+test("catching up does not extend a streak", () => {
+  const stats = noStats();
+  addWin(stats, daily("2028-03-01"));
+  addWin(stats, { ...daily("2028-03-02"), late: true });
+  assert.deepEqual(stats.streak, { last: "2028-03-01", length: 1, longest: 1 });
+});
+
+test("statistics from before days were kept", () => {
+  const read = (saved) => parseStats(JSON.stringify(saved)).days;
+  const streak = { last: "2028-03-01", length: 3, longest: 5 };
+  assert.deepEqual(read({ streak }), ["2028-02-28", "2028-02-29", "2028-03-01"]);
+  assert.deepEqual(read({ streak, days: ["2028-03-01", "x", 5, "2028-02-30", "2028-03-01"] }), ["2028-03-01"]);
+  assert.deepEqual(read({ streak, days: "x" }), []);
+  assert.ok(read({ streak: { ...streak, length: 2 ** 50 } }).length < 5000);
+});

@@ -14,7 +14,8 @@ import { countVisits } from "./visits";
 const statsDialog = element<HTMLDialogElement>("stats-dialog");
 
 function showStats() {
-  const { tallies, streak } = readStats();
+  const stats = readStats();
+  const { tallies, streak } = stats;
   const rows: [name: string, category: Category][] = [
     ...LEVEL_ORDER.map((level): [string, Category] => [pick(...LEVELS[level]), CATEGORIES[level]]),
     [pick("每日一题", "Daily puzzle"), "daily"],
@@ -33,7 +34,7 @@ function showStats() {
       return row;
     }),
   );
-  const days = currentStreak({ tallies, streak }, today());
+  const days = currentStreak(stats, today());
   element("streak").textContent = pick(
     `每日一题连续 ${days} 天，最长 ${streak.longest} 天。`,
     `Daily puzzles in a row: ${days}. Longest: ${streak.longest}.`,

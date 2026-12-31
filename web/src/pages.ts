@@ -11,20 +11,52 @@ type Language = "zh" | "en";
 const LANGUAGES: Language[] = ["zh", "en"];
 const CODES = { zh: "zh-CN", en: "en" };
 
-/** A page below the home page. Without a lesson, it is the list of them. */
-interface LessonPage {
+/** A page below the home page, in one language. */
+interface Page {
   language: Language;
-  lesson?: Lesson;
+  /** Its address below that of the language, such as "learn/x-wing/". */
+  name: string;
+  /** Which link at the top leads to it. */
+  section: "learn" | "solver";
+  title: Bilingual;
+  description: Bilingual;
+  /** A class for the body. */
+  kind?: string;
+  render: (pick: Pick, link: (name: string) => string) => string;
 }
 
-const LESSON_PAGES: LessonPage[] = LANGUAGES.flatMap((language) => [
-  { language },
-  ...LESSONS.map((lesson) => ({ language, lesson })),
-]);
+type Pick = (text: Bilingual) => string;
 
-/** The address of a page below the home page, such as "en/learn/x-wing/". */
-function pathOf({ language, lesson }: LessonPage): string {
-  return `${language}/learn/${lesson ? `${lesson.id}/` : ""}`;
+const CONTENTS: Omit<Page, "language"> = {
+  name: "learn/",
+  section: "learn",
+  title: ["学数独：从规则到高级技巧", "Learn Sudoku, from the rules to expert techniques"],
+  description: [
+    `免费数独教程，共 ${LESSONS.length} 课，从规则讲到 X-Wing 和剑鱼，配有图解和练习。`,
+    `${LESSONS.length} free lessons, from the rules of Sudoku to X-wings and swordfish, with pictures and practice.`,
+  ],
+  kind: "at-contents",
+  render: (pick, link) => renderArticle(undefined, pick, link),
+};
+
+const SOLVER: Omit<Page, "language"> = {
+  name: "solver/",
+  section: "solver",
+  title: ["数独解题器：输入题目，一步步讲解", "Sudoku solver that explains every step"],
+  description: [
+    "免费在线数独求解。输入报纸或其他应用里的题目，看每一步用什么技巧、为什么这样填，也可以直接看答案。",
+    "Free Sudoku solver. Type in a puzzle from a newspaper or an app and see which technique solves each step and why, or go straight to the answer.",
+  ],
+  render: renderSolver,
+};
+
+const PAGES: Page[] = LANGUAGES.flatMap((language) =>
+  [CONTENTS, ...LESSONS.map(describeLesson), SOLVER].map((page) => ({ ...page, language })),
+);
+
+/** The address of a page, such as "en/learn/x-wing/". */
+function pathOf({ language, name }: { language: Language; name: string }): string {
+  return `${language}/${name}`;
 }
 
 const HOME_TITLE = "Sudoku 数独 | rsdoku";
@@ -35,9 +67,9 @@ const HOME_DESCRIPTION =
 export function buildPages(template: string): { file: string; html: string }[] {
   return [
     { file: "index.html", html: renderHome(template) },
-    ...LESSON_PAGES.map((page) => ({
+    ...PAGES.map((page) => ({
       file: `${pathOf(page)}index.html`,
-      html: renderLesson(template, page),
+      html: renderOther(template, page),
     })),
   ];
 }
@@ -45,12 +77,12 @@ export function buildPages(template: string): { file: string; html: string }[] {
 /** The page at an address of the development server. */
 export function renderPage(template: string, url: string): string {
   const path = url.replace(/^\/|[?#].*$/g, "");
-  const page = LESSON_PAGES.find((page) => pathOf(page) === path);
-  return page ? renderLesson(template, page) : renderHome(template);
+  const page = PAGES.find((page) => pathOf(page) === path);
+  return page ? renderOther(template, page) : renderHome(template);
 }
 
 export function buildSitemap(): string {
-  const urls = ["", ...LESSON_PAGES.map(pathOf)].map((path) => `  <url><loc>${SITE}${path}</loc></url>`);
+  const urls = ["", ...PAGES.map(pathOf)].map((path) => `  <url><loc>${SITE}${path}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.join("\n")}
@@ -64,59 +96,53 @@ export function buildRobots(): string {
 
 function renderHome(template: string): string {
   const about = renderAbout(HOME_TITLE, HOME_DESCRIPTION, "");
-  return fill(template, "about", about).replace(/ *<!-- (\/?play|learn) -->\n/g, "");
+  return fill(template, "about", about).replace(/ *<!-- (\/?play|other) -->\n/g, "");
 }
 
-function renderLesson(template: string, page: LessonPage): string {
-  const { language, lesson } = page;
+function renderOther(template: string, page: Page): string {
+  const { language, name } = page;
   const root = "../".repeat(pathOf(page).split("/").length - 1);
-  const pick = ([chinese, english]: Bilingual) => escape(language === "zh" ? chinese : english);
-  const other = { language: language === "zh" ? "en" : "zh", lesson } as LessonPage;
-  const translations = LANGUAGES.map((language) => ({ language, lesson })).map(
-    (page) =>
-      `<link rel="alternate" hreflang="${CODES[page.language]}" href="${SITE}${pathOf(page)}"${page.language === other.language ? ` data-translation="${pathOf(other)}"` : ""} />`,
+  const pick: Pick = ([chinese, english]) => escape(language === "zh" ? chinese : english);
+  const other = pathOf({ language: language === "zh" ? "en" : "zh", name });
+  const translations = LANGUAGES.map((language) => pathOf({ language, name })).map(
+    (path, index) =>
+      `<link rel="alternate" hreflang="${CODES[LANGUAGES[index]!]}" href="${SITE}${path}"${path === other ? ` data-translation="${other}"` : ""} />`,
   );
   const about = [
-    renderAbout(titleOf(lesson, pick), describe(lesson, pick), pathOf(page)),
+    renderAbout(`${pick(page.title)} | rsdoku`, pick(page.description), pathOf(page)),
     ...translations,
   ].join("\n    ");
 
+  const link = (name: string) => (name.startsWith("#") ? root + name : `${root}${pathOf({ language, name })}`);
   const html = fill(template, "about", about)
     .replace(/ *<!-- play -->[^]*?<!-- \/play -->\n/g, "")
-    .replace(/ *<!-- learn -->\n/, () => renderArticle(page, pick, root))
-    .replace("<body>", lesson ? "<body>" : '<body class="at-contents">')
-    .replace('data-page="learn"', 'data-page="learn" aria-current="page"')
-    .replace(/href="\.\/en\/learn\/"/g, `href="./${language}/learn/"`)
+    .replace(/ *<!-- other -->\n/, () => page.render(pick, link))
+    .replace("<body>", page.kind ? `<body class="${page.kind}">` : "<body>")
+    .replace(`data-page="${page.section}"`, `data-page="${page.section}" aria-current="page"`)
+    .replace(/href="\.\/en\//g, `href="./${language}/`)
     .replace(/href="(#play|#daily)"/g, 'href="./$1"')
     .replace(/((?:href|src)=")\.\//g, `$1${root}`);
   return html.replace(/<html lang="\w+"/, `<html lang="${CODES[language]}" data-root="${root}"`);
 }
 
-type Pick = (text: Bilingual) => string;
-
-function titleOf(lesson: Lesson | undefined, pick: Pick): string {
-  if (!lesson) {
-    return pick(["学数独：从规则到高级技巧 | rsdoku", "Learn Sudoku, from the rules to expert techniques | rsdoku"]);
-  }
+function describeLesson(lesson: Lesson): Omit<Page, "language"> {
   const [chinese, english] = lesson.title;
-  return pick(
-    lesson.example
-      ? [`${chinese}：数独技巧讲解和练习 | rsdoku`, `${english}: Sudoku technique with practice | rsdoku`]
-      : [`数独教程：${chinese} | rsdoku`, `Learn Sudoku: ${english} | rsdoku`],
-  );
+  const [chineseWords, englishWords] = lesson.list?.[0] ?? lesson.text[0]!;
+  return {
+    name: `learn/${lesson.id}/`,
+    section: "learn",
+    title: lesson.example
+      ? [`${chinese}：数独技巧讲解和练习`, `${english}: Sudoku technique with practice`]
+      : [`数独教程：${chinese}`, `Learn Sudoku: ${english}`],
+    description: [shorten(chineseWords), shorten(englishWords)],
+    render: (pick, link) => renderArticle(lesson, pick, link),
+  };
 }
 
-function describe(lesson: Lesson | undefined, pick: Pick): string {
-  if (!lesson) {
-    return pick([
-      `免费数独教程，共 ${LESSONS.length} 课，从规则讲到 X-Wing 和剑鱼，配有图解和练习。`,
-      `${LESSONS.length} free lessons, from the rules of Sudoku to X-wings and swordfish, with pictures and practice.`,
-    ]);
-  }
-  // Whole sentences, up to about what search engines show.
-  const sentences = pick(lesson.list?.[0] ?? lesson.text[0]!).match(/[^。.]+[。.]\s?/g) ?? [];
+/** Whole sentences, up to about what search engines show. */
+function shorten(words: string): string {
   let text = "";
-  for (const sentence of sentences) {
+  for (const sentence of words.match(/[^。.]+[。.]\s?/g) ?? []) {
     if (text && text.length + sentence.length > 200) break;
     text += sentence;
   }
@@ -136,12 +162,13 @@ function renderAbout(title: string, description: string, path: string): string {
     <meta name="twitter:card" content="summary_large_image" />`;
 }
 
-function renderArticle({ language, lesson }: LessonPage, pick: Pick, root: string): string {
-  const link = (lesson: Lesson) => `${root}${pathOf({ language, lesson })}`;
+/** A lesson beside the list of them. Without one, it is the page of the list. */
+function renderArticle(lesson: Lesson | undefined, pick: Pick, link: (name: string) => string): string {
+  const linkTo = ({ id }: Lesson) => link(`learn/${id}/`);
   const groups = [...new Set(LESSONS.map(({ group }) => group))].map((group) => {
     const items = LESSONS.filter((entry) => entry.group === group).map(
       (entry) =>
-        `<li><a href="${link(entry)}" data-lesson="${entry.id}"${entry === lesson ? ' aria-current="page"' : ""}>${pick(entry.title)}</a></li>`,
+        `<li><a href="${linkTo(entry)}" data-lesson="${entry.id}"${entry === lesson ? ' aria-current="page"' : ""}>${pick(entry.title)}</a></li>`,
     );
     return `<h2>${pick(group)}</h2>\n            <ul>${items.join("")}</ul>`;
   });
@@ -157,10 +184,10 @@ function renderArticle({ language, lesson }: LessonPage, pick: Pick, root: strin
   const previous = LESSONS[index - 1];
   const next = LESSONS[index + 1];
   const steps = [
-    previous && `<a href="${link(previous)}">${pick(["上一课：", "Previous: "])}${pick(previous.title)}</a>`,
+    previous && `<a href="${linkTo(previous)}">${pick(["上一课：", "Previous: "])}${pick(previous.title)}</a>`,
     next
-      ? `<a class="onward" href="${link(next)}">${pick(["下一课：", "Next: "])}${pick(next.title)}</a>`
-      : `<a class="onward" href="${root}#play">${pick(["去下一局试试", "Try it in a game"])}</a>`,
+      ? `<a class="onward" href="${linkTo(next)}">${pick(["下一课：", "Next: "])}${pick(next.title)}</a>`
+      : `<a class="onward" href="${link("#play")}">${pick(["去下一局试试", "Try it in a game"])}</a>`,
   ].filter(Boolean);
   const heading = lesson ? "h1" : "h2";
 
@@ -173,7 +200,7 @@ function renderArticle({ language, lesson }: LessonPage, pick: Pick, root: strin
           </div>
         </nav>
         <article id="lesson" data-lesson="${id}">
-          <a class="back" href="${root}${pathOf({ language })}">${pick(["全部课程", "All lessons"])}</a>
+          <a class="back" href="${link("learn/")}">${pick(["全部课程", "All lessons"])}</a>
           <${heading} class="lesson-title">${pick(title)}</${heading}>
           <div class="words">
             ${words.join("\n            ")}
@@ -182,6 +209,66 @@ function renderArticle({ language, lesson }: LessonPage, pick: Pick, root: strin
           <nav class="steps">${steps.join("")}</nav>
         </article>
       </div>
+`;
+}
+
+function renderSolver(pick: Pick, link: (name: string) => string): string {
+  const button = (id: string, text: Bilingual, kind = "") =>
+    `<button id="${id}" type="button"${kind}>${pick(text)}</button>`;
+  const techniques = LESSONS.filter(({ example }) => example).map(
+    ({ id, title }) => `<li><a href="${link(`learn/${id}/`)}">${pick(title)}</a></li>`,
+  );
+  return `      <div class="play-page">
+        <div class="play-head">
+          <h1>${pick(["数独解题器", "Sudoku solver"])}</h1>
+          <p class="quiet">${pick(["输入题目，一步步讲怎么解", "Type in a puzzle, see each step"])}</p>
+        </div>
+        <div id="board" role="grid"></div>
+        <div class="controls">
+          <div class="info"><p id="left"></p><p id="level"></p></div>
+          <div id="typing">
+            <div id="keypad" role="group"></div>
+            <div class="more">
+              ${button("skip", ["空格", "Empty cell"])}
+              ${button("erase", ["退格", "Erase"])}
+              <button id="clear" type="button"></button>
+            </div>
+            <p id="status" role="status"></p>
+            <div class="more">
+              ${button("solve", ["开始讲解", "Explain the steps"], ' class="primary"')}
+              ${button("example", ["试试例题", "Try an example"])}
+            </div>
+            <p class="keys">${pick(["键盘：1–9 填数，空格键跳过，退格擦除，方向键移动。也可以直接粘贴 81 个字符的题目", "Keyboard: 1–9 fill in, Space skips, Backspace erases, arrows move. You can also paste a puzzle of 81 characters"])}</p>
+          </div>
+          <div id="solving" hidden>
+            <section id="hint-panel" aria-labelledby="hint-name">
+              <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
+              <p id="hint-text" aria-live="polite"></p>
+              <div class="hint-actions">
+                ${button("hint-back", ["上一步", "Back"])}
+                <button id="hint-next" type="button" class="primary"></button>
+              </div>
+              <a id="hint-learn" href="${link("learn/")}">${pick(["学学这个技巧", "Learn this technique"])}</a>
+            </section>
+            <div class="more">
+              <button id="answer" type="button"></button>
+              ${button("edit", ["修改题目", "Edit puzzle"])}
+              <a id="play" class="button" href="${link("#play")}">${pick(["自己做", "Play it"])}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section class="about">
+        <h2>${pick(["怎么用", "How to use it"])}</h2>
+        <ol>
+          <li>${pick(["从左上角开始，一行一行输入题目。填好一格会自动跳到下一格，空着的点“空格”。", "Start at the top left and type in the puzzle row by row. Each digit moves on to the next cell. Skip the empty ones."])}</li>
+          <li>${pick(["点“开始讲解”。如果有数字输错或漏掉，这里会告诉你。", "Choose “Explain the steps”. If a digit is wrong or missing, you will be told."])}</li>
+          <li>${pick(["跟着一步步看，每一步都会说出技巧和理由，并在棋盘上标出来。赶时间就直接看答案。", "Follow the steps. Each one names the technique, gives the reason and marks it on the board. In a hurry, go straight to the answer."])}</li>
+        </ol>
+        <h2>${pick(["能讲解哪些技巧", "Techniques it explains"])}</h2>
+        <p>${pick(["总是先用最简单的办法。遇到更难的题，它也能给出答案，只是有些步骤讲不了。", "It always uses the easiest one that works. For harder puzzles it still finds the answer, but cannot explain every step."])}</p>
+        <ul>${techniques.join("")}</ul>
+      </section>
 `;
 }
 

@@ -13,7 +13,7 @@ import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint
 import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
 import { CATEGORIES, LEVELS } from "./levels";
-import { lessonUrl } from "./links";
+import { lessonUrl, siteUrl } from "./links";
 import { pop, shake, sweep } from "./motion";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { addWin, currentStreak, formatTime } from "./stats";
@@ -565,6 +565,9 @@ export function applyLanguage() {
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a.to-lessons")) {
     link.href = lessonUrl();
+  }
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a.to-solver")) {
+    link.href = siteUrl(`${pick("zh", "en")}/solver/`);
   }
   if (session) gameChanged();
 }

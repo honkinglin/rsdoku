@@ -55,6 +55,12 @@ function nameButtons() {
   }
 }
 
+function openPage() {
+  if (document.querySelector("#lesson")) return import("./learn");
+  if (document.querySelector("#solving")) return import("./solver");
+  return import("./play");
+}
+
 async function main() {
   startTheme(nameButtons);
   nameButtons();
@@ -64,9 +70,9 @@ async function main() {
     nameButtons();
   });
 
-  // Each language has its own lessons, while the game is one page.
+  // The other pages exist once for each language, while the game is one page.
   const translation = document.querySelector<HTMLLinkElement>("link[data-translation]");
-  const page = translation ? await import("./learn") : await import("./play");
+  const page = await openPage();
   element("language").addEventListener("click", () => {
     switchLanguage();
     if (translation) {

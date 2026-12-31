@@ -163,6 +163,26 @@ impl Game {
         Ok(Self(core::Game::new(*puzzle.givens())))
     }
 
+    /// How many solutions a puzzle in the format of `fromPuzzle()` has, where 2
+    /// stands for several.
+    #[wasm_bindgen(js_name = countSolutions)]
+    pub fn count_solutions(text: &str) -> Result<u8, JsError> {
+        Ok(core::count_solutions(&text.parse()?, 2) as u8)
+    }
+
+    /// The solved puzzle, in the format of `digits()`.
+    pub fn solution(&self) -> Vec<u8> {
+        let solution = core::solve(self.0.givens()).unwrap_or(*self.0.givens());
+        digits(&solution)
+    }
+
+    /// The hardest technique that the puzzle takes, or nothing if it needs
+    /// harder reasoning than the hints cover.
+    #[wasm_bindgen(js_name = hardestTechnique)]
+    pub fn hardest_technique(&self) -> Option<Technique> {
+        core::rate(self.0.givens()).map(Technique::from)
+    }
+
     /// The puzzle being played, in the format of `fromPuzzle()`.
     pub fn puzzle(&self) -> String {
         self.0.givens().to_string().replace('.', "0")
@@ -185,9 +205,7 @@ impl Game {
 
     /// The digit in each cell, or 0.
     pub fn digits(&self) -> Vec<u8> {
-        Position::all()
-            .map(|pos| self.0.board().get(pos).map_or(0, Digit::get))
-            .collect()
+        digits(self.0.board())
     }
 
     /// The notes in each cell, with bit `d - 1` set for digit `d`.
@@ -283,6 +301,12 @@ impl From<Result<(), core::MoveError>> for MoveResult {
 /// Sets bit `d - 1` for each digit `d`.
 fn bits(digits: DigitSet) -> u16 {
     digits.iter().fold(0, |bits, d| bits | 1 << (d.get() - 1))
+}
+
+fn digits(board: &core::Board) -> Vec<u8> {
+    Position::all()
+        .map(|pos| board.get(pos).map_or(0, Digit::get))
+        .collect()
 }
 
 fn indices(cells: impl IntoIterator<Item = Position>) -> Vec<u8> {

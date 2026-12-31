@@ -21,6 +21,7 @@ const KEYS: Record<Slot, string> = { free: "rsdoku.game", daily: "rsdoku.daily" 
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
 const LEARNED_KEY = "rsdoku.learned";
+const SOLVER_KEY = "rsdoku.solver";
 
 /** Returns false if the browser refuses to store data. */
 export function store(session: Session): boolean {
@@ -110,5 +111,22 @@ export function storeLearned(id: string) {
     localStorage.setItem(LEARNED_KEY, JSON.stringify([...learnedLessons().add(id)]));
   } catch {
     // Only the check marks are lost.
+  }
+}
+
+/** The puzzle last typed into the solver, or an empty text. */
+export function typedPuzzle(): string {
+  try {
+    return localStorage.getItem(SOLVER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function storeTypedPuzzle(puzzle: string) {
+  try {
+    localStorage.setItem(SOLVER_KEY, puzzle);
+  } catch {
+    // It still works until the page is closed.
   }
 }

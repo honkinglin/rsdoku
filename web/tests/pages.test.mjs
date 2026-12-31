@@ -13,8 +13,8 @@ const SITE = "https://rsdoku.vercel.app/";
 const addressOf = (file) => new URL(file.replace(/index\.html$/, ""), SITE).href;
 const addresses = new Set(pages.map(({ file }) => addressOf(file)));
 
-test("there is a home page, and every lesson in both languages", () => {
-  assert.equal(pages.length, 1 + 2 * (LESSONS.length + 1));
+test("there is a home page, and the lessons and the solver in both languages", () => {
+  assert.equal(pages.length, 1 + 2 * (LESSONS.length + 2));
   assert.equal(addresses.size, pages.length);
 });
 
@@ -41,13 +41,14 @@ test("each page describes itself, and lists its translation", () => {
     assert.ok(html.match(/<meta name="description" content="[^"]{20,}"/), file);
     assert.ok(html.includes(`<link rel="canonical" href="${addressOf(file)}" />`), file);
     assert.equal(html.match(/<h1/g).length, 1, file);
-    assert.doesNotMatch(html, /undefined|<!-- \/?(play|learn|about) -->/, file);
+    assert.doesNotMatch(html, /undefined|<!-- \/?(play|other|about) -->/, file);
     if (file === "index.html") continue;
     const alternates = [...html.matchAll(/hreflang="[^"]+" href="([^"]+)"/g)].map(([, url]) => url);
     assert.equal(alternates.length, 2, file);
     assert.ok(alternates.includes(addressOf(file)), file);
     assert.ok(alternates.every((url) => addresses.has(url)), file);
-    assert.doesNotMatch(html, /id="board"/, file);
+    assert.equal(html.includes('id="board"'), file.includes("solver"), file);
+    assert.doesNotMatch(html, /win-dialog/, file);
   }
   assert.equal(titles.size, pages.length);
 });

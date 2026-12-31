@@ -24,7 +24,7 @@
         const root = document.documentElement;
         const known = navigator.languages.find((language) => /^(zh|en)\b/i.test(language));
         const language = read("rsdoku.language") ?? known ?? "en";
-        // Lessons are in one language only.
+        // The other pages are in one language only.
         if (!root.dataset.root) root.lang = /^zh/i.test(language) ? "zh-CN" : "en";
         const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         root.dataset.theme = read("rsdoku.theme") ?? system;
@@ -43,6 +43,7 @@
           <a href="#play" data-page="play"><span lang="zh">数独</span><span lang="en">Play</span></a>
           <a href="#daily" data-page="daily"><span lang="zh">每日一题</span><span lang="en">Daily</span></a>
           <a href="./en/learn/" data-page="learn" class="to-lessons"><span lang="zh">教程</span><span lang="en">Learn</span></a>
+          <a href="./en/solver/" data-page="solver" class="to-solver"><span lang="zh">解题器</span><span lang="en">Solver</span></a>
         </nav>
         <div class="site-tools">
           <button id="stats" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V4M19 20V9"/></svg></button>
@@ -55,7 +56,7 @@
 
     <main>
       <!-- play -->
-      <div id="play-page">
+      <div id="play-page" class="play-page">
         <div class="play-head">
           <h1 id="play-title"></h1>
           <div id="levels" role="group">
@@ -105,7 +106,7 @@
         </div>
       </div>
       <!-- /play -->
-      <!-- learn -->
+      <!-- other -->
     </main>
 
     <!-- play -->

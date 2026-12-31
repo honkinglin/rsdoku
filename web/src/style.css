@@ -181,7 +181,7 @@ button.primary {
 #site-nav {
   display: grid;
   order: 1;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, auto);
   width: 100%;
 }
 
@@ -233,10 +233,11 @@ main {
 }
 
 /* The game. */
-#play-page {
+.play-page {
   /* Leaves room for the keys below the board. */
   --board: min(100vw - 2 * var(--gap), 100dvh - 320px, 560px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: max(var(--board), 296px);
   margin-inline: auto;
@@ -251,7 +252,7 @@ main {
   min-height: 36px;
 }
 
-#play-title {
+.play-head h1 {
   font-size: 17px;
   line-height: 1.4;
 }
@@ -615,6 +616,81 @@ s.note::after {
   font-size: 13px;
 }
 
+/* The solver. */
+#typing,
+#solving {
+  display: grid;
+  gap: 8px;
+}
+
+.play-head .quiet {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#keypad:not(:has(small)) button {
+  height: 48px;
+}
+
+#solving .more {
+  flex-wrap: wrap;
+}
+
+#solving .more > * {
+  flex: 1 1 auto;
+}
+
+/* Explanations are always there, so they need room below the board. */
+@media (max-width: 799px) {
+  .play-page:has(#solving) {
+    --board: max(260px, min(100vw - 2 * var(--gap), 100dvh - 412px, 560px));
+  }
+}
+
+/* The line would not fit beside the title in English. */
+@media (max-width: 400px) {
+  :root:lang(en) .play-head .quiet {
+    display: none;
+  }
+}
+
+/* Room for the longest names, so that the buttons stay put. */
+#solving #hint-learn[hidden] {
+  display: inline !important;
+  visibility: hidden;
+}
+
+a.button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.about {
+  display: grid;
+  gap: 10px;
+  max-width: 42em;
+  margin-top: 40px;
+}
+
+.about h2 {
+  margin-top: 12px;
+  font-size: 19px;
+}
+
+.about :is(ol, ul) {
+  display: grid;
+  gap: 6px;
+  padding-left: 1.4em;
+}
+
 /* The lessons. */
 #learn-page {
   padding-top: 12px;
@@ -878,7 +954,7 @@ dialog h2 {
 
 /* The keys go beside the board. */
 @media (min-width: 800px), (min-width: 600px) and (max-height: 560px) {
-  #play-page {
+  .play-page {
     --board: min(100vw - 390px, 100dvh - 150px, 620px);
     grid-template: auto 1fr / var(--board) minmax(300px, 380px);
     gap: 12px 40px;
@@ -937,7 +1013,7 @@ dialog h2 {
 }
 
 @media (min-width: 600px) and (max-height: 560px) {
-  #play-page {
+  .play-page {
     --board: min(100vw - 390px, 100dvh - 84px, 620px);
     padding-top: 0;
   }
@@ -1013,7 +1089,7 @@ dialog h2 {
     display: block;
   }
 
-  :is(button, .site-tools a, #contents a):hover:not(:disabled, .primary, [aria-pressed="true"], [aria-current]) {
+  :is(button, a.button, .site-tools a, #contents a):hover:not(:disabled, .primary, [aria-pressed="true"], [aria-current]) {
     background: var(--hover);
   }
 

@@ -124,3 +124,18 @@ test("every example in the guide starts with its technique", () => {
     assert.equal(Technique[step.technique], name);
   }
 });
+
+test("the solver counts, rates and solves puzzles", () => {
+  const puzzle =
+    "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+  const game = Game.fromPuzzle(puzzle);
+  assert.equal(Game.countSolutions(puzzle), 1);
+  assert.equal(Game.countSolutions("0".repeat(81)), 2);
+  assert.equal(Game.countSolutions(`55${"0".repeat(79)}`), 0);
+  assert.throws(() => Game.countSolutions("123"));
+  assert.match(game.solution().join(""), /^534678912\d{72}$/);
+  assert.equal(game.hardestTechnique(), Technique.HiddenSingle);
+  // Known as Arto Inkala's puzzle, far beyond the techniques here.
+  const hard = "800000000003600000070090200050007000000045700000100030001000068008500010090000400";
+  assert.equal(Game.fromPuzzle(hard).hardestTechnique(), undefined);
+});

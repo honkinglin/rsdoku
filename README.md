@@ -20,6 +20,8 @@ hints that explain their reasoning.
   and marks it on the board.
 - **Lessons for beginners.** They cover the rules and each technique. In the
   browser, each technique has a worked example and practice that never runs out.
+- **A solver that explains.** Stuck on a puzzle from a newspaper or an app? Type
+  it into the [solver](https://rsdoku.vercel.app/en/solver/) and follow each step.
 - **No guessing.** Every puzzle has one solution that logic alone can reach, and
   difficulty depends on the techniques it takes.
 - **Daily puzzle and links.** Everyone gets the same puzzle each day, in the

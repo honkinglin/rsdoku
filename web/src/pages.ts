@@ -263,6 +263,7 @@ function renderArticle(lesson: Lesson | undefined, pick: Pick, link: (name: stri
             ${words.join("\n            ")}
           </div>
           ${list ? "" : '<div class="boards"></div>'}
+          ${lesson?.example ? `<a class="button whole-game" href="${link(`#skill/${id}`)}">${pick(["做一整局要用到它的题", "Play a whole puzzle that takes it"])}</a>` : ""}
           <nav class="steps">${steps.join("")}</nav>
         </article>
       </div>

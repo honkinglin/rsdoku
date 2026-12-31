@@ -28,3 +28,7 @@ export function slug(name: string): string {
 export function lessonFor(technique: Technique): string {
   return slug(NAMES_IN_ORDER[technique] ?? "").replace("triple", "pair");
 }
+
+/** The techniques with a lesson, which can be practiced in a whole game. */
+export type SkillName = Exclude<keyof typeof Technique, "NakedTriple" | "HiddenTriple">;
+export const SKILLS = NAMES_IN_ORDER.filter((name): name is SkillName => !name.endsWith("Triple"));

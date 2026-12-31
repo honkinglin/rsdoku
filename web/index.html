@@ -65,6 +65,7 @@
             <button type="button" value="1"><span lang="zh">普通</span><span lang="en">Normal</span></button>
             <button type="button" value="2"><span lang="zh">困难</span><span lang="en">Hard</span></button>
             <button type="button" value="3"><span lang="zh">专家</span><span lang="en">Expert</span></button>
+            <button id="skill" type="button"><span lang="zh">技巧</span><span lang="en">Skills</span></button>
           </div>
           <div class="day-tools">
             <button id="today" type="button" hidden><span lang="zh">回到今天</span><span lang="en">Today</span></button>
@@ -85,9 +86,11 @@
             <button id="redo" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5"/></svg><span lang="zh">重做</span><span lang="en">Redo</span></button>
             <button id="erase" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20H20M5.2 15.8a2 2 0 0 1 0-2.8L13 5.2a2 2 0 0 1 2.8 0l3.5 3.5a2 2 0 0 1 0 2.8L11 20H9.200z M9 9.200l6 6.300"/></svg><span lang="zh">擦除</span><span lang="en">Erase</span></button>
             <button id="notes" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19z M14.5 6l3.5 3.5"/></svg><span lang="zh">笔记</span><span lang="en">Notes</span></button>
+            <button id="color" type="button" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s-6 6.300-6 10.500a6 6 0 0 0 12 0c0-4.200-6-10.500-6-10.500z M9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/></svg><span lang="zh">涂色</span><span lang="en">Color</span></button>
             <button id="hint" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15c-1.5-1.2-2.5-3-2.5-5a6 6 0 0 1 12 0c0 2-1 3.8-2.5 5z"/></svg><span lang="zh">提示</span><span lang="en">Hint</span></button>
           </div>
           <div id="keypad" role="group"></div>
+          <div id="palette" role="group" hidden></div>
           <section id="hint-panel" aria-labelledby="hint-name" hidden>
             <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
             <p id="hint-text" aria-live="polite"></p>
@@ -103,11 +106,15 @@
             <button id="fill-notes" type="button"><span lang="zh">填入候选</span><span lang="en">Fill notes</span></button>
             <button id="share" type="button"><span lang="zh">分享</span><span lang="en">Share</span></button>
           </div>
-          <a class="invite to-lessons" href="./en/learn/">
+          <a id="skill-note" class="invite" hidden>
+            <b id="skill-note-title"></b>
+            <span lang="zh">至少有一步只有它能解开。忘了怎么用？看看课程。</span><span lang="en">At least one step takes it. Not sure how it works? See the lesson.</span>
+          </a>
+          <a id="invite" class="invite to-lessons" href="./en/learn/">
             <b><span lang="zh">第一次玩数独？</span><span lang="en">New to Sudoku?</span></b>
             <span lang="zh">从规则开始，一步步学会，每课都有练习。</span><span lang="en">Start with the rules and learn step by step, with practice in every lesson.</span>
           </a>
-          <p class="keys"><span lang="zh">键盘：方向键移动，1–9 填数，退格擦除，N 笔记，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, 1–9 fill in, Backspace erases, N notes, F fills notes, H hint, Ctrl/⌘+Z undoes</span></p>
+          <p class="keys"><span lang="zh">键盘：方向键移动，1–9 填数，退格擦除，N 笔记，C 涂色，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, 1–9 fill in, Backspace erases, N notes, C colors, F fills notes, H hint, Ctrl/⌘+Z undoes</span></p>
         </div>
       </div>
       <!-- /play -->
@@ -121,6 +128,11 @@
         <p id="win-time"></p>
         <p id="win-level"></p>
         <p id="win-news"></p>
+        <div id="win-review">
+          <p><span lang="zh">这题用到的技巧</span><span lang="en">What this puzzle took</span></p>
+          <ul id="win-skills"></ul>
+          <a id="win-hardest"></a>
+        </div>
         <button id="win-again" value="again" class="primary"></button>
         <div class="row-of-two">
           <button value="share"><span lang="zh">分享这题</span><span lang="en">Share puzzle</span></button>
@@ -192,6 +204,15 @@
           <input type="checkbox" name="clock" />
         </label>
         <button class="primary"><span lang="zh">完成</span><span lang="en">Done</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="skill-dialog" aria-labelledby="skill-title">
+      <form method="dialog">
+        <h2 id="skill-title"><span lang="zh">练一个技巧</span><span lang="en">Practice a technique</span></h2>
+        <p class="small"><span lang="zh">挑一个，做一整局要用到它的题，不需要更难的技巧。</span><span lang="en">Choose one for a whole puzzle that takes it, and nothing harder.</span></p>
+        <div id="skill-list"></div>
+        <button><span lang="zh">关闭</span><span lang="en">Close</span></button>
       </form>
     </dialog>
 

@@ -1,4 +1,4 @@
-import init, { Difficulty, Game, type HintStep, MoveResult } from "../wasm/rsdoku_wasm.js";
+import init, { Difficulty, Game, type HintStep, MoveResult, Technique } from "../wasm/rsdoku_wasm.js";
 import { openCalendar, startCalendar } from "./calendar";
 import { dailyPuzzle, nameDate, today } from "./daily";
 import { FIRST_DAY, isDate } from "./dates";
@@ -13,12 +13,14 @@ import {
 } from "./grid";
 import { digitsIn, explain, nameCell, nameTechnique, unitContains } from "./hint";
 import { pick } from "./language";
-import { lessonFor } from "./lesson-names";
+import { NAMES, SKILLS, type SkillName, lessonFor, slug } from "./lesson-names";
 import { CATEGORIES, LEVELS } from "./levels";
-import { lessonUrl, localizeLinks } from "./links";
+import { lessonUrl, localizeLinks, siteUrl } from "./links";
 import { pop, shake, sweep } from "./motion";
+import { review } from "./review";
 import { type Settings, readSettings, storeSettings } from "./settings";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
+import { skillPuzzle } from "./skill";
 import { addWin, currentStreak, formatTime } from "./stats";
 import {
   type Session,
@@ -35,12 +37,22 @@ import {
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CENTER = 40;
+const COLORS: [chinese: string, english: string][] = [
+  ["橙色", "orange"],
+  ["绿色", "green"],
+  ["青色", "teal"],
+  ["蓝色", "blue"],
+  ["紫色", "purple"],
+  ["粉色", "pink"],
+];
 
 const board = element("board");
 const keypad = element("keypad");
+const palette = element("palette");
 const status = element("status");
 const clock = element("clock");
 const notesButton = element<HTMLButtonElement>("notes");
+const colorButton = element<HTMLButtonElement>("color");
 const fillButton = element<HTMLButtonElement>("fill-notes");
 const undoButton = element<HTMLButtonElement>("undo");
 const redoButton = element<HTMLButtonElement>("redo");
@@ -50,6 +62,7 @@ const hintNext = element<HTMLButtonElement>("hint-next");
 const levels = element("levels");
 const winDialog = element<HTMLDialogElement>("win-dialog");
 const replaceDialog = element<HTMLDialogElement>("replace-dialog");
+const skillDialog = element<HTMLDialogElement>("skill-dialog");
 const settingsDialog = element<HTMLDialogElement>("settings-dialog");
 
 const settings = readSettings();
@@ -63,18 +76,20 @@ let replaceGame: (() => void) | null = null;
 /** When the clock was last brought up to date. */
 let lastTick = performance.now();
 let selected = CENTER;
-let notesMode = false;
+/** What the keys fill in. */
+let mode: "digits" | "notes" | "colors" = "digits";
 /** The steps being explained and which one is showing. */
 let hint: { steps: HintStep[]; index: number } | null = null;
 /** The digits on display. */
 let shown: ArrayLike<number> = [];
 /** Wrong digits to point out, when a hint was asked for or always. */
 let mistakes = new Set<number>();
-/** With digits first, the one that goes into the next cells. */
-let chosenDigit: number | null = null;
+/** With digits first, the digit or color that goes into the next cells. */
+let chosen: number | null = null;
 
 const cells = buildBoard();
 const digitKeys = buildKeypad();
+const colorKeys = buildPalette();
 
 function buildBoard(): HTMLElement[] {
   const cells = buildGrid(board);
@@ -93,12 +108,28 @@ function buildKeypad(): HTMLButtonElement[] {
   });
 }
 
+function buildPalette(): HTMLButtonElement[] {
+  const keys = COLORS.map((_, i) => {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.dataset.color = String(i + 1);
+    key.addEventListener("click", () => pressKey(i + 1));
+    return key;
+  });
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.id = "clear-colors";
+  clear.addEventListener("click", clearColors);
+  palette.append(...keys, clear);
+  return keys;
+}
+
 function pressKey(digit: number) {
   if (!settings.digitFirst) {
     enter(digit);
     return;
   }
-  chosenDigit = chosenDigit === digit ? null : digit;
+  chosen = chosen === digit ? null : digit;
   status.textContent = "";
   render();
 }
@@ -107,10 +138,12 @@ function pressCell(index: number) {
   const isExplaining = hint !== null;
   select(index);
   const { game } = session;
-  if (chosenDigit === null || isExplaining || game.isGiven(index)) return;
+  if (chosen === null || isExplaining) return;
+  if (mode === "colors") paint(chosen);
+  else if (game.isGiven(index)) return;
   // The same digit again takes it back.
-  if (!notesMode && shown[index] === chosenDigit) erase();
-  else enter(chosenDigit);
+  else if (mode === "digits" && shown[index] === chosen) erase();
+  else enter(chosen);
 }
 
 function select(index: number) {
@@ -123,10 +156,36 @@ function select(index: number) {
 
 function enter(digit: number) {
   const { game } = session;
-  finishMove(notesMode ? game.toggleNote(selected, digit) : game.place(selected, digit));
+  if (mode === "colors") {
+    if (digit <= COLORS.length) paint(digit);
+    return;
+  }
+  finishMove(mode === "notes" ? game.toggleNote(selected, digit) : game.place(selected, digit));
+}
+
+/** Colors the selected cell. The same color again takes it away. */
+function paint(color: number) {
+  const colors = (session.colors ??= Array(81).fill(0));
+  colors[selected] = colors[selected] === color ? 0 : color;
+  colorsChanged();
+}
+
+function clearColors() {
+  session.colors = undefined;
+  colorsChanged();
+}
+
+function colorsChanged() {
+  isStored = store(session);
+  hint = null;
+  render();
 }
 
 function erase() {
+  if (mode === "colors") {
+    paint(0);
+    return;
+  }
   finishMove(session.game.erase(selected));
 }
 
@@ -213,13 +272,42 @@ function showWin({ isRecord, best, days }: Win) {
     free: pick("再来一局", "Play another"),
     daily: pick("去玩经典数独", "Play classic Sudoku"),
     past: pick("再挑一天", "Choose another day"),
+    skill: pick("再练一局", "Practice again"),
   }[slot];
+  showReview();
   winDialog.showModal();
+}
+
+/** Lists the techniques that the puzzle takes, with links to their lessons. */
+function showReview() {
+  const puzzle = session.game.puzzle();
+  const result = review(puzzle);
+  element("win-review").hidden = !result;
+  if (!result) return;
+  element("win-skills").replaceChildren(
+    ...result.used.map(([technique, times]) => {
+      const link = document.createElement("a");
+      link.href = lessonUrl(lessonFor(technique));
+      link.textContent = nameTechnique(technique);
+      const item = document.createElement("li");
+      item.append(link, ` ×${times}`);
+      return item;
+    }),
+  );
+  const { technique, filled, index } = result.hardest;
+  const hardest = element<HTMLAnchorElement>("win-hardest");
+  hardest.hidden = technique <= Technique.NakedSingle;
+  hardest.href = siteUrl(`${pick("zh", "en")}/solver/#${puzzle}/${filled}/${index}`);
+  hardest.textContent = pick(
+    `看最难的一步：${nameTechnique(technique)}`,
+    `See the hardest step: ${nameTechnique(technique)}`,
+  );
 }
 
 function onWinChoice(choice: string) {
   if (choice === "again" && session.slot === "daily") location.hash = "#play";
   else if (choice === "again" && session.slot === "past") openCalendar(session.date);
+  else if (choice === "again" && session.slot === "skill") void newSkill(currentSkill());
   else if (choice === "again") openNew(difficulty);
   else if (choice === "share") void sharePuzzle();
 }
@@ -240,8 +328,12 @@ function travel(step: "undo" | "redo") {
   gameChanged(countWin()?.news);
 }
 
-function toggleNotesMode() {
-  notesMode = !notesMode;
+function switchMode(next: typeof mode) {
+  const before = mode;
+  mode = mode === next ? "digits" : next;
+  // A digit is not a color.
+  if (before === "colors" || mode === "colors") chosen = null;
+  hint = null;
   render();
 }
 
@@ -254,8 +346,8 @@ function open(next: Session, message = "") {
   session = next;
   difficulty = next.game.difficulty();
   selected = CENTER;
-  notesMode = false;
-  chosenDigit = null;
+  mode = "digits";
+  chosen = null;
   gameChanged();
   if (message) status.textContent = message;
 }
@@ -317,6 +409,95 @@ function openPast(date: string) {
   open(dailyPuzzle(date));
 }
 
+/** The technique that the puzzle on the board is for. */
+function currentSkill(): SkillName {
+  const name = Technique[session.game.hardestTechnique() ?? 0];
+  return SKILLS.find((skill) => skill === name) ?? "HiddenSingle";
+}
+
+/** Opens a puzzle to practice a technique, asking first if it would replace
+    one that is unfinished. */
+async function openSkill(name: SkillName) {
+  if (session?.slot === "skill" && currentSkill() === name) return;
+  if (session) storeTime(session);
+  const saved = restore("skill");
+  if (typeof saved !== "object") {
+    await newSkill(name);
+    return;
+  }
+  // The question is about this one, so it has to be on the board.
+  if (session?.slot === "skill") saved.game.free();
+  else open(saved);
+  const other = currentSkill();
+  if (other === name && !session.game.isSolved()) return;
+  history.replaceState(null, "", hashOf(session));
+  if (isUnfinished(session)) {
+    askToReplace(
+      pick(`改练“${NAMES[name][0]}”？`, `Practice this instead: ${NAMES[name][1]}?`),
+      pick("改练这个", "Practice it"),
+      () => void newSkill(name),
+    );
+  } else {
+    await newSkill(name);
+  }
+}
+
+async function newSkill(name: SkillName) {
+  const before = session;
+  let next: Session;
+  try {
+    next = await skillPuzzle(name);
+  } catch {
+    // The list of puzzles did not arrive.
+    if (!session) openFree();
+    status.textContent = pick("题目没有加载出来，检查网络后再试", "The puzzle did not load. Check your connection and try again.");
+    return;
+  }
+  // The player may have gone elsewhere in the meantime.
+  if (session !== before) {
+    next.game.free();
+    return;
+  }
+  open(next, pick(`这局要用到“${NAMES[name][0]}”`, `This one takes: ${NAMES[name][1]}`));
+  history.replaceState(null, "", hashOf(session));
+  markPage();
+}
+
+function chooseSkill() {
+  const names = SKILLS.map((name) => {
+    const button = document.createElement("button");
+    button.value = name;
+    button.textContent = pick(...NAMES[name]);
+    return button;
+  });
+  element("skill-list").replaceChildren(...names);
+  skillDialog.showModal();
+}
+
+function onSkillChoice(choice: string) {
+  const name = SKILLS.find((skill) => skill === choice);
+  if (!name) return;
+  if (session.slot === "skill" && currentSkill() === name) startSkill();
+  else location.hash = `#skill/${slug(name)}`;
+}
+
+/** Another puzzle for the same technique. */
+function startSkill() {
+  const name = currentSkill();
+  askToReplace(
+    pick(`换一局练“${NAMES[name][0]}”的题？`, `Start another puzzle? ${NAMES[name][1]}`),
+    pick("换一局", "Start"),
+    () => void newSkill(name),
+  );
+}
+
+/** The address of a game. */
+function hashOf({ slot, date }: Session): string {
+  if (slot === "daily") return "#daily";
+  if (slot === "past") return `#daily/${date}`;
+  return slot === "skill" ? `#skill/${slug(currentSkill())}` : "#play";
+}
+
 function openToday() {
   openDaily();
   location.hash = "#daily";
@@ -348,6 +529,12 @@ function openLink() {
 }
 
 function startLevel(level: Difficulty) {
+  if (session.slot === "skill") {
+    openFree();
+    history.replaceState(null, "", "#play");
+    // Go on with the game from before, if that is what was asked for.
+    if (difficulty === level && !session.game.isSolved()) return;
+  }
   askToReplace(
     pick(`开始新的${LEVELS[level][0]}题？`, `Start a new ${LEVELS[level][1].toLowerCase()} game?`),
     pick("开始", "Start"),
@@ -373,7 +560,7 @@ function onReplaceChoice(choice: string) {
 }
 
 /** Opens what the address bar names. */
-function route() {
+async function route() {
   openLink();
   const [name, detail] = location.hash.slice(1).split("/");
   if (name === "learn") {
@@ -382,19 +569,27 @@ function route() {
     return;
   }
   const page = name === "daily" ? "daily" : "play";
-  if (page === "play" && session?.slot !== "free") openFree();
+  const skill = name === "skill" ? SKILLS.find((skill) => slug(skill) === detail) : undefined;
+  if (skill) await openSkill(skill);
+  else if (page === "play" && session?.slot !== "free") openFree();
   if (page === "daily" && isDate(detail) && detail >= FIRST_DAY && detail < today()) openPast(detail);
   else if (page === "daily" && session?.slot !== "daily") openDaily();
+  markPage();
+  scrollTo(0, 0);
+}
+
+/** Marks the link in the header that leads here. */
+function markPage() {
+  const page = session.date ? "daily" : "play";
   for (const link of document.querySelectorAll<HTMLElement>("#site-nav a")) {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  scrollTo(0, 0);
 }
 
-/** Without a page in the address bar, carries on with an unfinished daily
-    puzzle, even if it was started before midnight. */
-function resumeDaily() {
+/** Without a page in the address bar, carries on with an unfinished puzzle,
+    even if it is a daily one from before midnight. */
+function resume() {
   if (!["", "#daily"].includes(location.hash)) return;
   if (location.hash === "" && lastSlot() === "free") return;
   const slot = location.hash === "" ? lastSlot() : "daily";
@@ -405,7 +600,7 @@ function resumeDaily() {
     return;
   }
   open(saved);
-  history.replaceState(null, "", slot === "past" ? `#daily/${saved.date}` : "#daily");
+  history.replaceState(null, "", hashOf(saved));
 }
 
 function showHint() {
@@ -507,7 +702,8 @@ function render() {
   const step = hint?.steps[hint.index];
   const solved = game.isSolved();
   // All nine are there, so the next cell takes another digit.
-  if (digits.filter((digit) => digit === chosenDigit).length >= 9) chosenDigit = null;
+  if (mode !== "colors" && digits.filter((digit) => digit === chosen).length >= 9) chosen = null;
+  const chosenDigit = mode === "colors" ? null : chosen;
   const current = chosenDigit ?? digits[selected];
   const near = Array.from({ length: 27 }, (_, unit) => unit).filter((unit) =>
     unitContains(unit, selected),
@@ -526,9 +722,13 @@ function render() {
     cell.classList.toggle("conflict", wrong);
     cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index)));
     cell.classList.toggle("pattern", !!step && step.cells.includes(index));
+    // What is wrong and what a hint is about matter more.
+    const color = step || wrong ? 0 : (session.colors?.[index] ?? 0);
+    if (color) cell.dataset.color = String(color);
+    else delete cell.dataset.color;
     cell.setAttribute("aria-selected", String(isSelected));
     cell.tabIndex = isSelected ? 0 : -1;
-    cell.setAttribute("aria-label", describe(index, digit, marks, given, wrong));
+    cell.setAttribute("aria-label", describe(index, digit, marks, given, wrong, color));
 
     if (digit !== 0) setDigit(cell, digit);
     else if (step) cell.replaceChildren(...hintNotes(step, index));
@@ -539,19 +739,31 @@ function render() {
     const used = digits.filter((digit) => digit === i + 1).length;
     const left = Math.max(0, 9 - used);
     key.classList.toggle("done", left === 0);
-    if (settings.digitFirst) key.setAttribute("aria-pressed", String(chosenDigit === i + 1));
+    if (settings.digitFirst) key.setAttribute("aria-pressed", String(chosen === i + 1));
     else key.removeAttribute("aria-pressed");
     key.setAttribute("aria-label", pick(`${i + 1}，还剩 ${left} 个`, `${i + 1}, ${left} left`));
     const count = key.querySelector("small");
     if (count) count.textContent = String(left);
   });
 
+  keypad.hidden = mode === "colors";
+  palette.hidden = mode !== "colors";
+  colorKeys.forEach((key, i) => {
+    if (settings.digitFirst) key.setAttribute("aria-pressed", String(chosen === i + 1));
+    else key.removeAttribute("aria-pressed");
+    key.setAttribute("aria-label", pick(...(COLORS[i] ?? ["", ""])));
+  });
+  const clear = element<HTMLButtonElement>("clear-colors");
+  clear.textContent = pick("清除颜色", "Clear colors");
+  clear.disabled = !session.colors?.some(Boolean);
+  colorButton.setAttribute("aria-pressed", String(mode === "colors"));
+
   renderClock();
   renderHintPanel();
   hintButton.disabled = solved;
-  document.body.classList.toggle("noting", notesMode);
+  document.body.classList.toggle("noting", mode === "notes");
   fillButton.disabled = !digits.some((digit, index) => digit === 0 && !notes[index]);
-  notesButton.setAttribute("aria-pressed", String(notesMode));
+  notesButton.setAttribute("aria-pressed", String(mode === "notes"));
   undoButton.disabled = !game.canUndo();
   redoButton.disabled = !game.canRedo();
   renderHead(date);
@@ -563,8 +775,18 @@ function render() {
 /** What is being played: a level to choose, or the puzzle of a day. */
 function renderHead(date: string | undefined) {
   levels.hidden = !!date;
+  const isSkill = session.slot === "skill";
   for (const button of levels.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(!date && Number(button.value) === difficulty));
+    const isCurrent = button.id === "skill" ? isSkill : !isSkill && Number(button.value) === difficulty;
+    button.setAttribute("aria-pressed", String(!date && isCurrent));
+  }
+  const note = element<HTMLAnchorElement>("skill-note");
+  note.hidden = !isSkill;
+  element("invite").hidden = isSkill;
+  if (isSkill) {
+    const name = currentSkill();
+    note.href = lessonUrl(slug(name));
+    element("skill-note-title").textContent = pick(`这局练“${NAMES[name][0]}”`, `Practicing: ${NAMES[name][1]}`);
   }
   element("new").hidden = !!date;
   element("calendar").hidden = !date;
@@ -604,6 +826,7 @@ function describe(
   marks: number[],
   given: boolean,
   conflict: boolean,
+  color: number,
 ): string {
   const parts = [nameCell(index)];
   if (digit !== 0) parts.push(String(digit));
@@ -611,6 +834,8 @@ function describe(
   else parts.push(pick("空", "empty"));
   if (given) parts.push(pick("题目", "given"));
   if (conflict) parts.push(pick("有冲突", "wrong"));
+  const colorName = COLORS[color - 1];
+  if (colorName) parts.push(pick(...colorName));
   return parts.join(pick("，", ", "));
 }
 
@@ -630,7 +855,9 @@ function onKeyDown(event: KeyboardEvent) {
   } else if (key === "backspace" || key === "delete" || key === "0") {
     erase();
   } else if (key === "n") {
-    toggleNotesMode();
+    switchMode("notes");
+  } else if (key === "c") {
+    switchMode("colors");
   } else if (key === "f") {
     fillNotes();
   } else if (key === "h") {
@@ -653,20 +880,23 @@ function syncGame() {
     session.seconds = saved.seconds;
     session.hinted ||= saved.hinted;
     session.counted ||= saved.counted;
+    session.colors = saved.colors;
     saved.game.free();
+    // A hint is only in this tab, and need not go away.
+    if (!hint) render();
     return;
   }
   session.game.free();
   session = saved;
   difficulty = saved.game.difficulty();
   hint = null;
-  chosenDigit = null;
+  chosen = null;
   replaceGame = null;
   replaceDialog.close();
   winDialog.close();
   findMistakes();
   status.textContent = saved.game.isSolved() ? describeWin("") : "";
-  if (saved.slot === "past") history.replaceState(null, "", `#daily/${saved.date}`);
+  if (saved.slot === "past" || saved.slot === "skill") history.replaceState(null, "", hashOf(saved));
   render();
 }
 
@@ -682,7 +912,7 @@ function startSettings() {
     box.addEventListener("change", () => {
       settings[name] = box.checked;
       storeSettings(settings);
-      if (!settings.digitFirst) chosenDigit = null;
+      if (!settings.digitFirst) chosen = null;
       findMistakes();
       render();
     });
@@ -694,6 +924,7 @@ export function applyLanguage() {
   document.title = pick("数独在线玩，带教程和提示 | rsdoku", "Play Sudoku, with lessons and hints | rsdoku");
   board.setAttribute("aria-label", pick("数独棋盘", "Sudoku board"));
   keypad.setAttribute("aria-label", pick("数字键", "Digit keys"));
+  palette.setAttribute("aria-label", pick("颜色", "Colors"));
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
   element("settings").setAttribute("aria-label", pick("游戏设置", "Game settings"));
   element("settings").title = pick("游戏设置", "Game settings");
@@ -703,11 +934,12 @@ export function applyLanguage() {
 
 export async function start() {
   await init();
-  resumeDaily();
-  route();
+  resume();
+  await route();
 
   document.addEventListener("keydown", onKeyDown);
-  notesButton.addEventListener("click", toggleNotesMode);
+  notesButton.addEventListener("click", () => switchMode("notes"));
+  colorButton.addEventListener("click", () => switchMode("colors"));
   fillButton.addEventListener("click", fillNotes);
   hintButton.addEventListener("click", showHint);
   hintNext.addEventListener("click", advanceHint);
@@ -716,17 +948,21 @@ export async function start() {
   redoButton.addEventListener("click", () => travel("redo"));
   element("share").addEventListener("click", sharePuzzle);
   element("erase").addEventListener("click", erase);
-  element("new").addEventListener("click", () => startLevel(difficulty));
+  element("new").addEventListener("click", () =>
+    session.slot === "skill" ? startSkill() : startLevel(difficulty),
+  );
+  element("skill").addEventListener("click", chooseSkill);
   element("today").addEventListener("click", openToday);
   element("calendar").addEventListener("click", () => openCalendar(session.date));
   startCalendar(pickDay);
   startSettings();
-  for (const button of levels.querySelectorAll("button")) {
+  for (const button of levels.querySelectorAll<HTMLButtonElement>("button[value]")) {
     button.addEventListener("click", () => startLevel(Number(button.value)));
   }
   onChoice(winDialog, onWinChoice);
+  onChoice(skillDialog, onSkillChoice);
   onChoice(replaceDialog, onReplaceChoice);
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => void route());
   setInterval(tick, 500);
   document.addEventListener("visibilitychange", () => {
     // The time away does not count.

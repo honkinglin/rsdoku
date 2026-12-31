@@ -40,6 +40,10 @@ hints that explain their reasoning.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+- **Practice in whole puzzles.** In the browser, choose a technique and get a
+  puzzle that takes it. After a win, see which techniques were needed and have
+  the hardest step explained.
+- **Colors.** Mark cells in six colors while you work out longer chains.
 - **Backups.** Games are saved as you play, only in your browser. Take them to
   another one with a backup file, without an account.
 - **Your way to play.** In the browser, you can have mistakes marked at once,

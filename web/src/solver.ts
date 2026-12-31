@@ -7,7 +7,7 @@ import { pick } from "./language";
 import { lessonFor } from "./lesson-names";
 import { lessonUrl, siteUrl } from "./links";
 import { easiestCell, findRepeats, readPuzzle } from "./puzzle-text";
-import { solverStep, storeSolverStep, storeTypedPuzzle, typedPuzzle } from "./storage";
+import { type SolverStep, solverStep, storeSolverStep, storeTypedPuzzle, typedPuzzle } from "./storage";
 
 const EMPTY = "0".repeat(81);
 /** No puzzle with fewer clues has just one solution. */
@@ -40,6 +40,9 @@ interface Solving {
 /** Present once the puzzle is being explained. */
 let solving: Solving | null = null;
 
+/** Whether the puzzle is from a link. It must not replace the one typed in. */
+let isLinked = false;
+
 const cells = buildGrid(board);
 
 /** The page is in one language only. */
@@ -71,7 +74,14 @@ export async function start() {
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("paste", onPaste);
   typed = readPuzzle(typedPuzzle()) ?? EMPTY;
-  if (!resume()) render();
+  const linked = readLink();
+  if (linked) {
+    typed = linked.puzzle;
+    isLinked = resume(linked);
+    if (!isLinked) typed = readPuzzle(typedPuzzle()) ?? EMPTY;
+  }
+  if (!isLinked && !resume(solverStep())) render();
+  window.addEventListener("hashchange", () => location.reload());
 }
 
 function select(index: number) {
@@ -82,6 +92,10 @@ function select(index: number) {
 
 function setTyped(puzzle: string) {
   typed = puzzle;
+  if (isLinked) {
+    isLinked = false;
+    history.replaceState(null, "", location.pathname);
+  }
   storeTypedPuzzle(puzzle);
   status.textContent = "";
 }
@@ -159,9 +173,14 @@ function fillIn(solving: Solving) {
   solving.index = 0;
 }
 
-/** Goes on with the explanation from the last visit, if there is one. */
-function resume(): boolean {
-  const step = solverStep();
+/** The step that a link leads to, such as the hardest one of a game. */
+function readLink(): SolverStep | null {
+  const [, puzzle, filled, index] = location.hash.match(/^#([0-9]{81})\/([0-9]+)\/([0-9]+)$/) ?? [];
+  return puzzle ? { puzzle, filled: Number(filled), index: Number(index) } : null;
+}
+
+/** Goes on with an explanation where it was left, if it is of this puzzle. */
+function resume(step: SolverStep | null): boolean {
   if (step?.puzzle !== typed || Game.countSolutions(typed) !== 1) return false;
   solving = prepare(typed);
   for (let count = 0; count < step.filled && !solving.game.isSolved(); count++) fillIn(solving);
@@ -172,6 +191,7 @@ function resume(): boolean {
 
 /** Remembers where the explanation is. */
 function storeStep() {
+  if (isLinked) return;
   if (!solving) {
     storeSolverStep(null);
     return;

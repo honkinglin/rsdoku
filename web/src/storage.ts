@@ -3,8 +3,8 @@ import { isDate } from "./dates";
 import { type Stats, parseStats } from "./stats";
 
 /** Games that are kept apart, so that none replaces another: today's puzzle, one
-    from an earlier day, and one that has nothing to do with days. */
-export type Slot = "free" | "daily" | "past";
+    from an earlier day, one to practice a technique, and any other. */
+export type Slot = "free" | "daily" | "past" | "skill";
 
 export interface Session {
   slot: Slot;
@@ -13,6 +13,8 @@ export interface Session {
   date?: string;
   /** Time played. Undefined if the game was started before this was kept. */
   seconds?: number;
+  /** The color of each cell, or 0. */
+  colors?: number[];
   /** Whether a hint was used. */
   hinted?: boolean;
   /** Whether solving it has been added to the statistics. */
@@ -23,6 +25,7 @@ const KEYS: Record<Slot, string> = {
   free: "rsdoku.game",
   daily: "rsdoku.daily",
   past: "rsdoku.past",
+  skill: "rsdoku.skill",
 };
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
@@ -41,8 +44,9 @@ export function store(session: Session): boolean {
   }
 }
 
-function write({ game, date, seconds, hinted, counted }: Session): string {
-  return JSON.stringify({ game: game.save(), date, seconds, hinted, counted });
+function write({ game, date, seconds, colors, hinted, counted }: Session): string {
+  const colorText = colors?.some(Boolean) ? colors.join("") : undefined;
+  return JSON.stringify({ game: game.save(), date, seconds, colors: colorText, hinted, counted });
 }
 
 /** Updates the time of a game that is already stored, unless it was played on
@@ -83,15 +87,17 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
 export function readSession(slot: Slot, text: unknown): Session | "none" | "unreadable" {
   if (typeof text !== "string") return "none";
   try {
-    const { game: savedGame, date, seconds, hinted, counted } = JSON.parse(text);
-    if (slot !== "free" && !isDate(date)) return "unreadable";
+    const { game: savedGame, date, seconds, colors, hinted, counted } = JSON.parse(text);
+    const isDaily = slot === "daily" || slot === "past";
+    if (isDaily && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
     const untouched = !game.canUndo() && !game.canRedo();
     return {
       slot,
       game,
-      date: slot === "free" ? undefined : date,
+      date: isDaily ? date : undefined,
       seconds: Number.isFinite(seconds) && seconds >= 0 ? seconds : untouched ? 0 : undefined,
+      colors: /^[0-6]{81}$/.test(colors) ? Array.from(colors, Number) : undefined,
       hinted: hinted === true,
       counted: counted === true,
     };
@@ -109,7 +115,7 @@ export function isUnfinished({ game }: Session): boolean {
 export function lastSlot(): Slot {
   try {
     const slot = localStorage.getItem(LAST_SLOT_KEY);
-    return slot === "daily" || slot === "past" ? slot : "free";
+    return slot === "daily" || slot === "past" || slot === "skill" ? slot : "free";
   } catch {
     return "free";
   }

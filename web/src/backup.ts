@@ -27,7 +27,7 @@ const APP = "rsdoku";
 const LARGEST_FILE = 1_000_000;
 /** In the order to store them, so that the free game is the one to go on with
     unless there is a puzzle for a day. */
-const SLOTS: Slot[] = ["free", "past", "daily"];
+const SLOTS: Slot[] = ["free", "skill", "past", "daily"];
 
 interface Backup {
   date: string;

@@ -18,6 +18,11 @@
   do. Wrong addresses lead to a page that helps you on.
 - A calendar of daily puzzles on the website. It marks the days you solved and
   opens earlier ones, which do not count towards days in a row.
+- Practice a technique in a whole puzzle that takes it and nothing harder, from
+  “Skills” above the board or from its lesson.
+- After a win on the website, see which techniques the puzzle took, and its
+  hardest step explained in the solver.
+- Color cells on the website, to keep track of longer chains of reasoning.
 - Back up games, statistics and settings to a file on the website, and restore
   them in another browser. Restoring combines statistics and never lowers them.
 - A game open in two tabs stays the same in both, the solver remembers its step,

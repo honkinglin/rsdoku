@@ -22,6 +22,12 @@
   --right: #11694a;
   --right-soft: #c9efdc;
   --backdrop: rgb(20 27 48 / 0.45);
+  --color-1: #ffc48f;
+  --color-2: #bfe6a3;
+  --color-3: #9fe3e0;
+  --color-4: #a9cbff;
+  --color-5: #d3bdfb;
+  --color-6: #f9b8d9;
 
   --font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --digits: "Atkinson Hyperlegible", system-ui, sans-serif;
@@ -51,6 +57,12 @@
   --right: #7fdcb6;
   --right-soft: #1a4938;
   --backdrop: rgb(0 0 0 / 0.6);
+  --color-1: #7a4517;
+  --color-2: #3f5f22;
+  --color-3: #155c5c;
+  --color-4: #24508f;
+  --color-5: #56399a;
+  --color-6: #7d2c5b;
   color-scheme: dark;
 }
 
@@ -260,7 +272,7 @@ main {
 #levels {
   display: grid;
   flex: 1;
-  grid-template-columns: repeat(4, auto);
+  grid-auto-flow: column;
   justify-content: space-between;
 }
 
@@ -275,6 +287,13 @@ main {
   border-color: transparent;
   background: transparent;
   color: var(--quiet);
+  white-space: nowrap;
+}
+
+@media (max-width: 374px) {
+  #levels button {
+    padding: 0 7px;
+  }
 }
 
 #levels button[aria-pressed="true"] {
@@ -365,8 +384,49 @@ main {
   color: var(--text);
 }
 
+[data-color="1"] {
+  --color: var(--color-1);
+}
+
+[data-color="2"] {
+  --color: var(--color-2);
+}
+
+[data-color="3"] {
+  --color: var(--color-3);
+}
+
+[data-color="4"] {
+  --color: var(--color-4);
+}
+
+[data-color="5"] {
+  --color: var(--color-5);
+}
+
+[data-color="6"] {
+  --color: var(--color-6);
+}
+
+#board .cell[data-color] {
+  background: var(--color);
+}
+
+#board .cell[data-color] .note {
+  color: var(--text);
+}
+
+/* The color stays, so these need a frame. */
+#board .same[data-color] {
+  box-shadow: inset 0 0 0 3px var(--marker);
+}
+
+body:not(.solved) #board .cell[data-color][aria-selected="true"] {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
 /* The pen needs to be lighter where the paper is. */
-:root[data-theme="dark"] #board :is(.same, [aria-selected="true"]):not(.given, .conflict, .pattern) {
+:root[data-theme="dark"] #board :is(.same, [aria-selected="true"], [data-color]):not(.given, .conflict, .pattern) {
   color: #cdd8ff;
 }
 
@@ -470,7 +530,7 @@ s.note::after {
 
 .tools {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 4px;
 }
 
@@ -489,7 +549,8 @@ s.note::after {
   color: var(--on-accent);
 }
 
-#keypad {
+#keypad,
+#palette {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 4px;
@@ -592,6 +653,24 @@ s.note::after {
   color: var(--on-accent);
 }
 
+#palette button {
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: var(--color);
+}
+
+#palette button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+#palette #clear-colors {
+  grid-column: span 3;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+}
+
 /* As small as the notes they write. */
 .noting #keypad button {
   background: var(--surface);
@@ -612,7 +691,7 @@ s.note::after {
   font-weight: 700;
 }
 
-.hinting :is(#keypad, .tools, .more, .invite, .keys, #status) {
+.hinting :is(#keypad, #palette, .tools, .more, .invite, .keys, #status) {
   display: none;
 }
 
@@ -1090,6 +1169,11 @@ select {
   margin-top: 10px;
 }
 
+.whole-game {
+  justify-self: start;
+  margin-top: 20px;
+}
+
 .steps {
   display: flex;
   flex-wrap: wrap;
@@ -1254,6 +1338,16 @@ dialog h2 {
   opacity: 0.35;
 }
 
+#skill-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+#skill-list button {
+  padding-inline: 6px;
+}
+
 .row-of-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1287,6 +1381,28 @@ dialog h2 {
 
 .small {
   font-size: 14px;
+}
+
+#win-review {
+  display: grid;
+  gap: 6px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+#win-review p {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#win-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  justify-content: center;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
 }
 
 #stats-dialog table {
@@ -1387,7 +1503,8 @@ dialog h2 {
     font-size: 26px;
   }
 
-  #keypad {
+  #keypad,
+  #palette {
     --keypad: 216px;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
@@ -1400,6 +1517,10 @@ dialog h2 {
   #keypad button {
     height: 68px;
     font-size: 32px;
+  }
+
+  #palette button {
+    height: 68px;
   }
 
   .noting #keypad button {
@@ -1424,6 +1545,10 @@ dialog h2 {
   #keypad button {
     height: 46px;
     font-size: 24px;
+  }
+
+  #palette button {
+    height: 46px;
   }
 
   .invite,

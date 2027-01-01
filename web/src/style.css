@@ -401,6 +401,27 @@ main {
   border-left: 2px solid var(--bold);
 }
 
+/* Six rows and columns, with boxes of two rows by three columns. */
+.grid.mini {
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+.mini .row {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.mini :is(.row, .cell):nth-child(n + 7) {
+  display: none;
+}
+
+.mini .row:nth-child(even) .cell {
+  border-top: 1px solid var(--thin);
+}
+
+.mini .row:nth-child(2n + 3) .cell {
+  border-top: 2px solid var(--bold);
+}
+
 [role="grid"] {
   touch-action: manipulation;
   user-select: none;
@@ -413,6 +434,10 @@ main {
 
 .digit {
   font: 400 7.4cqw/1 var(--digits);
+}
+
+.mini .digit {
+  font-size: 10cqw;
 }
 
 .given {
@@ -571,6 +596,14 @@ body:not(.solved) #board .cell[data-color][aria-selected="true"] {
   font: 400 3cqw/1 var(--digits);
 }
 
+.mini .cell:has(.note) {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.mini .note {
+  font-size: 4.6cqw;
+}
+
 .pattern .note {
   color: inherit;
   font-weight: 700;
@@ -649,6 +682,10 @@ s.note::after {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 4px;
+}
+
+#keypad.mini {
+  grid-template-columns: repeat(6, 1fr);
 }
 
 #keypad button {
@@ -1224,7 +1261,7 @@ select {
   max-width: 440px;
 }
 
-:is(figure, .practice) .note {
+:is(figure, .practice) .grid:not(.mini) .note {
   font-size: 3.5cqw;
   line-height: 0.85;
 }
@@ -1443,19 +1480,26 @@ dialog h2 {
 }
 
 #skill-list,
-#diagonal-levels {
+.mode-levels {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-#diagonal-levels {
-  grid-template-columns: repeat(3, 1fr);
+.mode-levels {
+  grid-template-columns: repeat(5, auto);
+  gap: 6px;
 }
 
 #skill-list button,
-#diagonal-levels button {
+.mode-levels button {
   padding-inline: 6px;
+}
+
+/* All in one line, even in English on a small phone. */
+.mode-levels button {
+  padding-inline: 2px;
+  font-size: 14px;
 }
 
 .row-of-two {
@@ -1870,6 +1914,10 @@ dialog h2 {
     --keypad: 216px;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
+  }
+
+  #keypad.mini {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   #typing #keypad {

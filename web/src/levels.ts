@@ -1,5 +1,6 @@
 import { Difficulty } from "../wasm/rsdoku_wasm.js";
 import type { Bilingual } from "./lesson-names";
+import type { Kind } from "./puzzle-text";
 import { type Category, LEVEL_NAMES } from "./stats";
 
 export const LEVELS: Record<Difficulty, [chinese: string, english: string]> = {
@@ -18,13 +19,15 @@ export const LEVEL_ORDER = [
 ];
 
 /** What a game counts as in the statistics. */
-export function categoryOf(level: Difficulty, isDiagonal: boolean): Category {
+export function categoryOf(level: Difficulty, kind: Kind): Category {
   const name = LEVEL_NAMES[level] ?? "easy";
-  return isDiagonal ? `diagonal-${name}` : name;
+  return kind === "classic" ? name : `${kind}-${name}`;
 }
 
 /** Such as "Hard" or "Diagonal, hard". */
-export function nameLevel(level: Difficulty, isDiagonal: boolean): Bilingual {
+export function nameLevel(level: Difficulty, kind: Kind): Bilingual {
   const [chinese, english] = LEVELS[level];
-  return isDiagonal ? [`对角线，${chinese}`, `Diagonal, ${english.toLowerCase()}`] : [chinese, english];
+  if (kind === "diagonal") return [`对角线，${chinese}`, `Diagonal, ${english.toLowerCase()}`];
+  if (kind === "mini") return [`6×6，${chinese}`, `6×6, ${english.toLowerCase()}`];
+  return [chinese, english];
 }

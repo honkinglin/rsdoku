@@ -16,17 +16,20 @@ pub enum Category {
     Level(Difficulty),
     /// Diagonal Sudoku of any level, so it has no best time.
     Diagonal,
+    /// Likewise for the 6×6 board.
+    Mini,
     Daily,
 }
 
 impl Category {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Level(Difficulty::Easy),
         Self::Level(Difficulty::Normal),
         Self::Level(Difficulty::Hard),
         Self::Level(Difficulty::Expert),
         Self::Level(Difficulty::Master),
         Self::Diagonal,
+        Self::Mini,
         Self::Daily,
     ];
 
@@ -39,6 +42,7 @@ impl Category {
             Self::Level(Difficulty::Expert) => "expert",
             Self::Level(Difficulty::Master) => "master",
             Self::Diagonal => "diagonal",
+            Self::Mini => "mini",
             Self::Daily => "daily",
         }
     }
@@ -51,7 +55,8 @@ impl Category {
             Self::Level(Difficulty::Expert) => 3,
             Self::Level(Difficulty::Master) => 4,
             Self::Diagonal => 5,
-            Self::Daily => 6,
+            Self::Mini => 6,
+            Self::Daily => 7,
         }
     }
 }
@@ -73,7 +78,7 @@ struct Streak {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
-    tallies: [Tally; 7],
+    tallies: [Tally; 8],
     streak: Option<Streak>,
 }
 
@@ -87,15 +92,17 @@ impl Stats {
         let category = if let Some(date) = details.date {
             self.extend_streak(date);
             Category::Daily
-        } else if rules == Rules::Diagonal {
-            Category::Diagonal
         } else {
-            Category::Level(difficulty)
+            match rules {
+                Rules::Diagonal => Category::Diagonal,
+                Rules::Mini => Category::Mini,
+                _ => Category::Level(difficulty),
+            }
         };
         let tally = &mut self.tallies[category.index()];
         tally.solved = tally.solved.saturating_add(1);
 
-        let counts = !details.hinted && category != Category::Diagonal;
+        let counts = !details.hinted && !matches!(category, Category::Diagonal | Category::Mini);
         let Some(time) = details.time.filter(|_| counts) else {
             return false;
         };

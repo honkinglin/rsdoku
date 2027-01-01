@@ -65,6 +65,11 @@ test("achievements are earned when they are due", () => {
   addWin(diagonal, { category: "diagonal-hard", seconds: 60, hinted: false });
   assert.deepEqual(idsFor({ stats: diagonal }), ["first", "solo", "hard", "diagonal"]);
 
+  // A small puzzle is no match for a hard one.
+  const mini = noStats();
+  addWin(mini, { category: "mini-hard", seconds: 60, hinted: false });
+  assert.deepEqual(idsFor({ stats: mini }), ["first", "solo", "mini"]);
+
   const streak = noStats();
   for (let day = 1; day <= 6; day += 1) addWin(streak, { category: "daily", hinted: true, date: `2028-03-0${day}` });
   assert.deepEqual(idsFor({ stats: streak }), ["first"]);

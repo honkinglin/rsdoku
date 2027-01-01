@@ -55,9 +55,11 @@ mod tests {
         let clues = game.givens().to_string();
         assert_eq!(from_link(&clues).unwrap().givens(), game.givens());
 
-        let diagonal = random(Rules::Diagonal, Difficulty::Easy).unwrap();
-        let link = link_to(&diagonal);
-        assert_eq!(from_link(&link).unwrap().givens(), diagonal.givens());
+        for rules in [Rules::Diagonal, Rules::Mini] {
+            let game = random(rules, Difficulty::Easy).unwrap();
+            let link = link_to(&game);
+            assert_eq!(from_link(&link).unwrap().givens(), game.givens());
+        }
 
         let empty = "0".repeat(81);
         for text in ["", "what", &link[..link.len() - 1], &empty] {

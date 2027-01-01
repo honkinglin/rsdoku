@@ -25,13 +25,16 @@ export interface Achievement {
 
 const BASICS = ["rules", "start", "hidden-single", "naked-single"];
 /** The same as in the curriculum, which is too long to load with the game. */
-export const LESSON_IDS = ["rules", "start", ...SKILLS.map(slug), "diagonal"];
+export const LESSON_IDS = ["rules", "start", ...SKILLS.map(slug), "mini", "diagonal"];
 
 const countLessons = (ids: string[]) => ({ lessons }: Deeds) => ids.filter((id) => lessons.has(id)).length;
 /** Only games without hints have a best time. */
 const solo = (...categories: Category[]) => ({ stats }: Deeds) =>
   categories.some((category) => stats.tallies[category].best !== undefined) ? 1 : 0;
 const countSolved = ({ stats }: Deeds) => Object.values(stats.tallies).reduce((sum, { solved }) => sum + solved, 0);
+/** In another way to play, at any level. */
+const countKind = (kind: "mini" | "diagonal") => ({ stats }: Deeds) =>
+  ALL_CATEGORIES.filter((category) => category.startsWith(kind)).reduce((sum, category) => sum + stats.tallies[category].solved, 0);
 const longestStreak = ({ stats }: Deeds) => stats.streak.longest;
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -92,13 +95,20 @@ export const ACHIEVEMENTS: Achievement[] = [
     progress: solo("master", "diagonal-master"),
   },
   {
+    id: "mini",
+    title: ["小试身手", "Small beginnings"],
+    how: ["完成一局 6×6 数独", "Solve a 6×6 Sudoku"],
+    badge: "000011012",
+    target: 1,
+    progress: countKind("mini"),
+  },
+  {
     id: "diagonal",
     title: ["斜着想", "Thinking diagonally"],
     how: ["完成一局对角线数独", "Solve a diagonal Sudoku"],
     badge: "101020101",
     target: 1,
-    progress: ({ stats }) =>
-      ALL_CATEGORIES.filter((category) => category.startsWith("diagonal")).reduce((sum, category) => sum + stats.tallies[category].solved, 0),
+    progress: countKind("diagonal"),
   },
   {
     id: "week",

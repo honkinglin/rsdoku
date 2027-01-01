@@ -173,6 +173,17 @@ const LOGIC: Bilingual = [
   "Every puzzle here has one solution, which you can reach by logic alone. There is no need to guess.",
 ];
 
+const MINI: Bilingual[] = [
+  [
+    "6×6 数独是小一号的数独，只用 1 到 6。每一行、每一列、每个粗线框出的宫里，1 到 6 都正好各出现一次。这里的宫是两行三列，不是正方形。",
+    "A 6×6 Sudoku is a smaller one that only takes the digits 1 to 6. Each row, each column and each box with heavy lines has them exactly once. Here a box is two rows high and three columns wide.",
+  ],
+  [
+    "它几分钟就能做完，很适合第一次玩，或者带孩子一起玩。看法和大棋盘完全一样：盯住一个数字，看它在一个宫里还能填哪儿。",
+    "It only takes a few minutes, which makes it a good first puzzle, or one to do with children. You solve it just like a large one: follow one digit and see where it can still go in a box.",
+  ],
+];
+
 const DIAGONAL: Bilingual[] = [
   [
     "对角线数独又叫 X 数独。普通规则都不变，只多一条：两条长对角线上，1 到 9 也都正好各出现一次。棋盘上用细线标出了它们。",
@@ -189,6 +200,9 @@ const DIAGONAL: Bilingual[] = [
 ];
 
 const BASICS: Bilingual = ["入门", "Basics"];
+const VARIANTS: Bilingual = ["其他玩法", "Other ways to play"];
+/** A whole game for those who have only just learned the rules. */
+const FIRST_GAME = { link: "#mini", label: ["先玩一局 6×6 小数独", "Start with a small 6×6 puzzle"] as Bilingual };
 const GROUPS: Bilingual[] = [
   ["基础技巧", "First techniques"],
   ["困难题的技巧", "For hard puzzles"],
@@ -201,8 +215,8 @@ function groupOf(index: number): Bilingual {
 }
 
 export const LESSONS: Lesson[] = [
-  { id: "rules", title: ["规则", "The rules"], group: BASICS, text: RULES },
-  { id: "start", title: ["从哪里开始", "Where to start"], group: BASICS, list: START, text: [LOGIC] },
+  { id: "rules", title: ["规则", "The rules"], group: BASICS, text: RULES, game: FIRST_GAME },
+  { id: "start", title: ["从哪里开始", "Where to start"], group: BASICS, list: START, text: [LOGIC], game: FIRST_GAME },
   ...TECHNIQUES.map(
     ({ example, level, text }, index): Lesson => ({
       id: slug(example),
@@ -215,9 +229,16 @@ export const LESSONS: Lesson[] = [
     }),
   ),
   {
+    id: "mini",
+    title: ["6×6 迷你数独", "Mini Sudoku, 6×6"],
+    group: VARIANTS,
+    text: MINI,
+    game: { link: "#mini", label: ["玩一局 6×6 数独", "Play a 6×6 Sudoku"] },
+  },
+  {
     id: "diagonal",
     title: ["对角线数独", "Diagonal Sudoku"],
-    group: ["其他玩法", "Other ways to play"],
+    group: VARIANTS,
     text: DIAGONAL,
     game: { link: "#diagonal", label: ["玩一局对角线数独", "Play a diagonal Sudoku"] },
   },

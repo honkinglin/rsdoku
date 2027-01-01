@@ -1,15 +1,15 @@
 import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
-import { buildGrid, drawChain, drawDiagonals, followArrow, hintNotes, isAlternate, makeInteractive, noteElement, setDigit } from "./grid";
-import { digitsIn, explain, nameCell, nameDiagonals, nameUnit, unitContains, unitsAt } from "./hint";
+import { buildGrid, drawChain, followArrow, hintNotes, isAlternate, makeInteractive, noteElement, setDigit, setKind } from "./grid";
+import { digitsIn, explain, nameCell, nameUnit, nameUnits, unitContains, unitsAt } from "./hint";
 import { pick } from "./language";
 import { pop, shake, sweep } from "./motion";
-import { splitPuzzle } from "./puzzle-text";
+import { type Kind, sizeOf, splitPuzzle } from "./puzzle-text";
 import { shufflePuzzle } from "./shuffle";
 
 interface Exercise {
   /** The 81 cells. */
   puzzle: string;
-  isDiagonal: boolean;
+  kind: Kind;
   question: string;
   /** What to shade, numbered as in `HintStep.units`. */
   units: number[];
@@ -63,7 +63,7 @@ export function buildPractice(
   makeInteractive(grid, cells, choose);
   grid.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const next = followArrow(event.key, focused);
+    const next = followArrow(event.key, focused, exercise.kind);
     if (next !== undefined) {
       focus(next);
       cells[next]?.focus();
@@ -80,7 +80,7 @@ export function buildPractice(
     exercise = makeExercise(shufflePuzzle(example), technique);
     found = new Set();
     isOver = false;
-    question.textContent = exercise.isDiagonal ? nameDiagonals(exercise.question) : exercise.question;
+    question.textContent = nameUnits(exercise.question, exercise.kind);
     say("");
     focus(exercise.asksDigit ? (exercise.cells[0] ?? 0) : 0);
     draw();
@@ -139,19 +139,22 @@ export function buildPractice(
   }
 
   function draw() {
-    const { puzzle, units, marked, notes, digit, step, asksDigit } = exercise;
+    const { puzzle, kind, units, marked, notes, digit, step, asksDigit } = exercise;
     keys.hidden = !asksDigit;
     reveal.hidden = isOver;
     another.classList.toggle("primary", isOver);
     another.textContent = isOver ? pick("再练一题", "Another one") : pick("换一题", "Another one");
-    for (const key of keys.querySelectorAll("button")) key.disabled = isOver;
-    drawDiagonals(grid, exercise.isDiagonal);
+    keys.querySelectorAll("button").forEach((key, index) => {
+      key.disabled = isOver;
+      key.hidden = index >= sizeOf(kind);
+    });
+    setKind(grid, kind);
     drawChain(grid, step);
     cells.forEach((cell, index) => {
       const given = Number(puzzle[index]) || 0;
       const isAnswer = exercise.cells.includes(index) && (isOver || found.has(index));
       cell.classList.toggle("given", given !== 0);
-      cell.classList.toggle("unit", units.some((unit) => unitContains(unit, index)));
+      cell.classList.toggle("unit", units.some((unit) => unitContains(unit, index, kind)));
       cell.classList.toggle("pattern", !isAnswer && marked.includes(index));
       cell.classList.toggle("right", isAnswer);
       cell.classList.toggle("alternate", !!step && isAlternate(step, index));
@@ -194,7 +197,7 @@ function makeRulesExercise(solved: string): Exercise {
   const row = Math.floor(cell / 9);
   return {
     puzzle: `${solved.slice(0, cell)}.${solved.slice(cell + 1)}`,
-    isDiagonal: false,
+    kind: "classic",
     question: pick(
       `${nameUnit(row)}只差一个数字，应该填几？`,
       `One digit is missing in ${nameUnit(row)}. Which one?`,
@@ -228,13 +231,13 @@ function makeTechniqueExercise(puzzle: string, technique: Technique): Exercise {
   const pattern = Array.from(step.cells);
   const removed = ALL.filter((index) => step.removed[index]);
   const shared = digitsIn(step.removed.reduce((all, bits) => all | bits, 0)).join("");
-  const { isDiagonal, cells } = splitPuzzle(puzzle);
+  const { kind, cells } = splitPuzzle(puzzle);
   const base = {
     puzzle: cells,
-    isDiagonal,
+    kind,
     step,
     asksDigit: false,
-    explanation: explain(step, true, isDiagonal),
+    explanation: explain(step, true, kind),
     units: Array.from(step.units),
     marked: [] as number[],
     notes: allNotes,
@@ -257,7 +260,7 @@ function makeTechniqueExercise(puzzle: string, technique: Technique): Exercise {
       return {
         ...base,
         notes: () => [],
-        units: unitsAt(cell, isDiagonal),
+        units: unitsAt(cell, kind),
         marked: pattern,
         digit,
         asksDigit: true,
@@ -379,30 +382,31 @@ function makeTechniqueExercise(puzzle: string, technique: Technique): Exercise {
 }
 
 /** The unit that already has a digit, if any. */
-function clash({ puzzle, isDiagonal }: Exercise, cell: number, digit: number): number | undefined {
-  return unitsAt(cell, isDiagonal).find((unit) =>
-    ALL.some((index) => unitContains(unit, index) && puzzle[index] === String(digit)),
+function clash({ puzzle, kind }: Exercise, cell: number, digit: number): number | undefined {
+  return unitsAt(cell, kind).find((unit) =>
+    ALL.some((index) => unitContains(unit, index, kind) && puzzle[index] === String(digit)),
   );
 }
 
 function whyNotDigit(exercise: Exercise, cell: number, digit: number): string {
   const unit = clash(exercise, cell, digit);
   if (unit === undefined) return pick("再想想", "Not quite. Try again.");
-  return nameDiagonals(
+  return nameUnits(
     pick(`${nameUnit(unit)}已经有 ${digit} 了`, `There is already ${digit === 8 ? "an" : "a"} ${digit} in ${nameUnit(unit)}.`),
+    exercise.kind,
   );
 }
 
 function whyNot(exercise: Exercise, index: number): string {
-  const { puzzle, units, digit, marked } = exercise;
+  const { puzzle, kind, units, digit, marked } = exercise;
   if (puzzle[index] !== ".") {
     return pick("这一格已经有数字了，找一个空格", "This cell already has a digit. Look for an empty one.");
   }
   if (marked.includes(index)) {
     return pick("有颜色的格子是依据，找受它们影响的格子", "The colored cells are the reason. Look for cells they affect.");
   }
-  if (digit !== undefined && !units.some((unit) => unitContains(unit, index))) {
-    return nameDiagonals(pick(`这一格不在${nameUnit(units[0])}里`, `This cell is not in ${nameUnit(units[0])}.`));
+  if (digit !== undefined && !units.some((unit) => unitContains(unit, index, kind))) {
+    return nameUnits(pick(`这一格不在${nameUnit(units[0])}里`, `This cell is not in ${nameUnit(units[0])}.`), kind);
   }
   if (digit !== undefined) return whyNotDigit(exercise, index, digit);
   return pick("不是这一格，对照例子再看看", "Not this cell. Compare it with the example.");

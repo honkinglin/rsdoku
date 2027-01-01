@@ -61,3 +61,18 @@ test("a shuffled diagonal example still needs a diagonal", () => {
   }
   assert.ok(seen.size > 150);
 });
+
+test("a shuffled 6×6 example is still solved in a box", () => {
+  const example = readFileSync(new URL("../src/boards.ts", import.meta.url), "utf8").match(/"(M[.\d]{36})"/)[1];
+  const random = randomFrom(11);
+  const seen = new Set();
+  for (let i = 0; i < 200; i += 1) {
+    const shuffled = shufflePuzzle(example, random);
+    assert.match(shuffled, /^M[.1-6]{36}$/);
+    seen.add(shuffled);
+    const [step] = Game.fromPuzzle(shuffled).hint();
+    assert.equal(step.technique, Technique.HiddenSingle, shuffled);
+    assert.ok(step.units[0] >= 18 && step.units[0] < 24, shuffled);
+  }
+  assert.ok(seen.size > 150);
+});

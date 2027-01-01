@@ -31,7 +31,7 @@ const HELP_CHINESE: &str = "\
 用法：rsdoku [选项] [题目]
 
 题目可以是网页版的分享链接，也可以是 81 个数字，空格写 0。
-对角线数独在最前面加一个 X。
+对角线数独在最前面加一个 X。6×6 数独是 M 加 36 个数字。
 
 选项：
   -d, --daily        打开今天的每日一题，和网页版是同一道
@@ -49,7 +49,8 @@ Sudoku in the terminal, with hints that explain their reasoning.
 Usage: rsdoku [options] [puzzle]
 
 The puzzle can be a link from the web version, or 81 digits with 0 for empty
-cells. An X before them stands for diagonal Sudoku.
+cells. An X before them stands for diagonal Sudoku. A 6×6 puzzle is an M and
+36 digits.
 
 Options:
   -d, --daily            Open today's puzzle, the same as in the browser

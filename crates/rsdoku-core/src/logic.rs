@@ -90,6 +90,9 @@ pub enum Unit {
     Col(usize),
     /// A 3×3 box, left to right, then top to bottom.
     Box(usize),
+    /// A box of two rows by three columns, left to right, then top to bottom.
+    /// Only counts with [`Rules::Mini`](crate::Rules::Mini).
+    MiniBox(usize),
     /// A long diagonal: first the one from the top left, then the one from the
     /// top right. Only counts with [`Rules::Diagonal`](crate::Rules::Diagonal).
     Diagonal(usize),
@@ -102,17 +105,25 @@ impl Unit {
             Self::Row(row) => pos.row() == row,
             Self::Col(col) => pos.col() == col,
             Self::Box(index) => pos.box_index() == index,
+            Self::MiniBox(index) => {
+                pos.row() < 6 && pos.col() < 6 && pos.row() / 2 * 2 + pos.col() / 3 == index
+            }
             Self::Diagonal(0) => pos.row() == pos.col(),
             Self::Diagonal(_) => pos.row() + pos.col() == 8,
         }
     }
 
-    /// The nine cells of this unit, in row-major order.
+    /// The cells of this unit, in row-major order. Rows and columns have nine,
+    /// whether or not the [rules](Rules::has) use them all.
     pub fn cells(self) -> impl Iterator<Item = Position> {
         (0..9).filter_map(move |i| match self {
             Self::Row(row) => Position::new(row, i),
             Self::Col(col) => Position::new(i, col),
             Self::Box(index) => Position::new(index / 3 * 3 + i / 3, index % 3 * 3 + i % 3),
+            Self::MiniBox(index) if i < 6 => {
+                Position::new(index / 2 * 2 + i / 3, index % 2 * 3 + i % 3)
+            }
+            Self::MiniBox(_) => None,
             Self::Diagonal(0) => Position::new(i, i),
             Self::Diagonal(_) => Position::new(i, 8 - i),
         })
@@ -344,9 +355,10 @@ impl Candidates {
 
     fn hidden_singles(&self) -> impl Iterator<Item = Step> + '_ {
         // Boxes first: they are the easiest to scan by eye.
-        let boxes = (0..9).map(Unit::Box);
-        let others = self.board.rules().units();
-        let units = boxes.chain(others.filter(|unit| !matches!(unit, Unit::Box(_))));
+        let is_box = |unit: &Unit| matches!(unit, Unit::Box(_) | Unit::MiniBox(_));
+        let rules = self.board.rules();
+        let others = rules.units().filter(move |unit| !is_box(unit));
+        let units = rules.units().filter(is_box).chain(others);
         units
             .flat_map(|unit| Digit::all().map(move |digit| (unit, digit)))
             .filter_map(|(unit, digit)| {
@@ -631,19 +643,23 @@ impl Candidates {
             for beside in Unit::Row(last.row()).cells().filter(|&pos| pos != last) {
                 for above in Unit::Col(last.col()).cells().filter(|&pos| pos != last) {
                     // Digits can only be swapped between two boxes.
-                    let same_box = [beside, above].map(|pos| pos.box_index() == last.box_index());
+                    let rules = self.board.rules();
+                    let same_box =
+                        [beside, above].map(|pos| rules.box_of(pos) == rules.box_of(last));
                     let Some(opposite) = Position::new(above.row(), beside.col()) else {
                         continue;
                     };
                     let others = [beside, above, opposite];
                     // Nor on a diagonal that counts, where the swap would show.
-                    let on_diagonal = self.board.rules() == Rules::Diagonal
+                    let on_diagonal = rules == Rules::Diagonal
                         && [last, beside, above, opposite]
                             .iter()
                             .any(|&pos| (0..2).any(|index| Unit::Diagonal(index).contains(pos)));
                     if on_diagonal
                         || same_box[0] == same_box[1]
-                        || others.iter().any(|&pos| self.givens.get(pos).is_some())
+                        || others
+                            .iter()
+                            .any(|&pos| !rules.has(pos) || self.givens.get(pos).is_some())
                     {
                         continue;
                     }

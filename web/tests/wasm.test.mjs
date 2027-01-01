@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import examples from "../src/examples.json" with { type: "json" };
-import { Difficulty, Game, MoveResult, Technique, initSync } from "../wasm/rsdoku_wasm.js";
+import { Difficulty, Game, MoveResult, Rules, Technique, initSync } from "../wasm/rsdoku_wasm.js";
 
 initSync({
   module: readFileSync(new URL("../wasm/rsdoku_wasm_bg.wasm", import.meta.url)),
@@ -126,23 +126,30 @@ test("every example in the guide starts with its technique", () => {
   }
 });
 
-test("diagonal puzzles keep their rule wherever they go", () => {
-  for (const difficulty of [Difficulty.Easy, Difficulty.Master]) {
-    const game = Game.generateDiagonal(1n, difficulty);
-    assert.equal(game.isDiagonal(), true);
-    assert.match(game.puzzle(), /^X[0-9]{81}$/);
-    assert.equal(game.difficulty(), difficulty);
-    for (const copy of [Game.fromPuzzle(game.puzzle()), Game.load(game.save())]) {
-      assert.equal(copy.isDiagonal(), true);
-      assert.equal(copy.puzzle(), game.puzzle());
-    }
-    const solution = [...game.solution()];
-    for (const step of [10, 8]) {
-      const digits = Array.from({ length: 9 }, (_, i) => solution[step === 10 ? i * 10 : (i + 1) * 8]);
-      assert.equal(new Set(digits).size, 9);
+test("puzzles keep their rules wherever they go", () => {
+  const { Classic, Diagonal, Mini } = Rules;
+  for (const [rules, format] of [[Classic, /^[0-9]{81}$/], [Diagonal, /^X[0-9]{81}$/], [Mini, /^M[0-6]{36}$/]]) {
+    for (const difficulty of [Difficulty.Easy, Difficulty.Master]) {
+      const game = Game.generateWith(rules, 1n, difficulty);
+      assert.equal(game.rules(), rules);
+      assert.match(game.puzzle(), format);
+      assert.equal(game.difficulty(), difficulty);
+      for (const copy of [Game.fromPuzzle(game.puzzle()), Game.load(game.save())]) {
+        assert.equal(copy.rules(), rules);
+        assert.equal(copy.puzzle(), game.puzzle());
+      }
     }
   }
-  assert.equal(Game.generate(1n, Difficulty.Easy).isDiagonal(), false);
+  assert.equal(Game.generateWith(Classic, 5n, Difficulty.Hard).puzzle(), Game.generate(5n, Difficulty.Hard).puzzle());
+});
+
+test("cells keep their numbers on a small board", () => {
+  const game = Game.generateWith(Rules.Mini, 3n, Difficulty.Easy);
+  const solution = [...game.solution()];
+  assert.equal(solution.length, 81);
+  solution.forEach((digit, cell) => assert.equal(digit > 0, cell % 9 < 6 && cell < 54));
+  solution.forEach((digit, cell) => digit && !game.isGiven(cell) && game.place(cell, digit));
+  assert.equal(game.isSolved(), true);
 });
 
 test("the solver counts, rates and solves puzzles", () => {

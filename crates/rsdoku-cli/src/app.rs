@@ -162,11 +162,14 @@ impl App {
             KeyCode::Char('3') => Action::NewGame(rules, Difficulty::Hard),
             KeyCode::Char('4') => Action::NewGame(rules, Difficulty::Expert),
             KeyCode::Char('5') => Action::NewGame(rules, Difficulty::Master),
-            KeyCode::Char('x') => {
-                self.panel = Panel::NewGame(match rules {
-                    Rules::Classic => Rules::Diagonal,
-                    _ => Rules::Classic,
-                });
+            KeyCode::Char(c @ ('x' | 'm')) => {
+                let other = if c == 'x' {
+                    Rules::Diagonal
+                } else {
+                    Rules::Mini
+                };
+                let back = rules == other;
+                self.panel = Panel::NewGame(if back { Rules::Classic } else { other });
                 Action::None
             }
             KeyCode::Char('d') => Action::Daily,
@@ -211,8 +214,9 @@ impl App {
     }
 
     fn move_cursor(&mut self, rows: isize, cols: isize) {
-        let row = self.cursor.row().saturating_add_signed(rows).min(8);
-        let col = self.cursor.col().saturating_add_signed(cols).min(8);
+        let last = self.game.givens().rules().size() - 1;
+        let row = self.cursor.row().saturating_add_signed(rows).min(last);
+        let col = self.cursor.col().saturating_add_signed(cols).min(last);
         self.cursor = Position::new(row, col).unwrap_or(self.cursor);
     }
 
@@ -240,6 +244,10 @@ impl App {
                     MoveError::FilledCell => (
                         "先擦除这个数字，再记笔记",
                         "Erase the digit before adding notes",
+                    ),
+                    MoveError::OffBoard => (
+                        "6×6 数独只用 1 到 6",
+                        "6×6 Sudoku takes the digits 1 to 6 only",
                     ),
                     _ => (
                         "这是题目给出的数字，不能改",
@@ -525,6 +533,26 @@ mod tests {
         type_keys(&mut app, "x");
         let action = press(&mut app, KeyCode::Char('1'));
         assert_eq!(action, Action::NewGame(Rules::Diagonal, Difficulty::Easy));
+        type_keys(&mut app, "m");
+        let action = press(&mut app, KeyCode::Char('2'));
+        assert_eq!(action, Action::NewGame(Rules::Mini, Difficulty::Normal));
+        type_keys(&mut app, "m");
+        let action = press(&mut app, KeyCode::Char('2'));
+        assert_eq!(action, Action::NewGame(Rules::Classic, Difficulty::Normal));
+    }
+
+    #[test]
+    fn small_boards_end_sooner() {
+        let game = Game::new(rsdoku_core::Board::empty(Rules::Mini));
+        let mut app = App::new(game, Details::new_game(), Lang::English);
+        for _ in 0..9 {
+            press(&mut app, KeyCode::Down);
+            press(&mut app, KeyCode::Right);
+        }
+        assert_eq!(app.cursor, Position::new(5, 5).unwrap());
+        assert_eq!(press(&mut app, KeyCode::Char('7')), Action::None);
+        assert!(app.message.contains("1 to 6"));
+        assert_eq!(press(&mut app, KeyCode::Char('6')), Action::Save);
     }
 
     #[test]

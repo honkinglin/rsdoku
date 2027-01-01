@@ -1,10 +1,9 @@
-import { splitPuzzle } from "./puzzle-text.ts";
+import { joinPuzzle, type Kind, sizeOf, splitPuzzle } from "./puzzle-text.ts";
 
-/** Shuffles the numbers from 0 to 8, keeping lines of a box together. */
-function shuffleLines(random: () => number): number[] {
-  return shuffled([0, 1, 2], random).flatMap((band) =>
-    shuffled([0, 1, 2], random).map((line) => band * 3 + line),
-  );
+/** Shuffles the numbers of all lines, keeping those of a box together. */
+function shuffleLines(random: () => number, boxes = 3, inBox = 3): number[] {
+  const upTo = (count: number) => Array.from({ length: count }, (_, index) => index);
+  return shuffled(upTo(boxes), random).flatMap((box) => shuffled(upTo(inBox), random).map((line) => box * inBox + line));
 }
 
 /** The same for lines that are to stay on the diagonals: whatever happens to
@@ -22,20 +21,28 @@ function shuffled<T>(items: T[], random: () => number): T[] {
     .map(({ item }) => item);
 }
 
+/** Where the rows and columns of a puzzle may go. */
+function shuffleBoard(kind: Kind, random: () => number): [rows: number[], cols: number[]] {
+  if (kind === "mini") return [shuffleLines(random, 3, 2), shuffleLines(random, 2, 3)];
+  if (kind === "classic") return [shuffleLines(random), shuffleLines(random)];
+  const rows = shuffleMirrored(random);
+  return [rows, random() < 0.5 ? rows : [...rows].reverse()];
+}
+
 /** Rearranges a puzzle so that it looks different but is solved in the same
     way: rows, columns and digits trade places, and the board may be flipped. If
     the diagonals count, their cells stay on them. */
 export function shufflePuzzle(puzzle: string, random: () => number = Math.random): string {
-  const { isDiagonal, cells } = splitPuzzle(puzzle);
-  const rows = isDiagonal ? shuffleMirrored(random) : shuffleLines(random);
-  const cols = !isDiagonal ? shuffleLines(random) : random() < 0.5 ? rows : [...rows].reverse();
-  const digits = shuffled([..."123456789"], random);
-  const flip = random() < 0.5;
+  const { kind, cells } = splitPuzzle(puzzle);
+  const [rows, cols] = shuffleBoard(kind, random);
+  const digits = shuffled([..."123456789"].slice(0, sizeOf(kind)), random);
+  // The boxes of a small board are wider than high.
+  const flip = kind !== "mini" && random() < 0.5;
   const moved = Array.from({ length: 81 }, (_, index) => {
-    const row = rows[Math.floor(index / 9)] ?? 0;
-    const col = cols[index % 9] ?? 0;
+    const row = rows[Math.floor(index / 9)] ?? 8;
+    const col = cols[index % 9] ?? 8;
     const digit = cells[flip ? col * 9 + row : row * 9 + col] ?? ".";
-    return digit === "." ? digit : digits[Number(digit) - 1];
+    return Number(digit) ? digits[Number(digit) - 1] : digit;
   }).join("");
-  return isDiagonal ? `X${moved}` : moved;
+  return joinPuzzle(kind, moved);
 }

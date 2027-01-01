@@ -134,6 +134,14 @@ const CHINESE: &[Page] = &[
             "按 g 打开新游戏，再按 x 切换到这种玩法。",
         ],
     },
+    Page {
+        title: "6×6 迷你数独（几分钟一局）",
+        paragraphs: &[
+            "盘面更小，只用 1 到 6。每一行、每一列、每个两行三列的宫里，1 到 6 各出现一次。",
+            "适合第一次玩，也适合抽空来一局。前面学的技巧都能用。",
+            "按 g 开始新游戏，再按 m 换成这种玩法。",
+        ],
+    },
 ];
 
 const ENGLISH: &[Page] = &[
@@ -254,6 +262,14 @@ const ENGLISH: &[Page] = &[
             "Both long diagonals, marked with dots, also have each digit from 1 to 9 exactly once.",
             "All techniques work on them too. The cell in the center is on both.",
             "Press g for a new game, then x to switch to this one.",
+        ],
+    },
+    Page {
+        title: "Mini Sudoku, 6×6 (a quick game)",
+        paragraphs: &[
+            "A smaller board with the digits 1 to 6. Each row, column and box of two rows by three columns has them all once.",
+            "Good for a first puzzle or a short break. All techniques work here too.",
+            "Press g for a new game, then m to switch to this one.",
         ],
     },
 ];

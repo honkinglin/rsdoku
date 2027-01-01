@@ -3,6 +3,7 @@ import { ask } from "./ask";
 import { AUTH_KEY, CLOUD, CLOUD_KEY, type Returned } from "./cloud";
 import { nameDate } from "./daily";
 import { element } from "./dom";
+import { kindOf } from "./kinds";
 import { pick } from "./language";
 import { nameLevel } from "./levels";
 import {
@@ -205,7 +206,7 @@ async function settle(conflicts: Conflict[]) {
     if (asked.has(id) || document.querySelector("dialog[open]")) continue;
     asked.add(id);
     const describe = ({ game, date }: Conflict["here"]) => {
-      const name = date ? nameDate(date) : pick(...nameLevel(game.difficulty(), game.isDiagonal()));
+      const name = date ? nameDate(date) : pick(...nameLevel(game.difficulty(), kindOf(game)));
       const filled = game.digits().filter(Boolean).length;
       return pick(`${name}（已有 ${filled} 格）`, `${name}, ${filled} cells filled`);
     };

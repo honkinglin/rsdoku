@@ -228,7 +228,7 @@ fn name_unit(unit: Unit, lang: Lang) -> String {
     let (index, chinese, english) = match unit {
         Unit::Row(index) => (index, "行", "row"),
         Unit::Col(index) => (index, "列", "column"),
-        Unit::Box(index) => (index, "宫", "box"),
+        Unit::Box(index) | Unit::MiniBox(index) => (index, "宫", "box"),
         Unit::Diagonal(index) => {
             let (chinese, english) = if index == 0 {
                 ("左上到右下的对角线", "the diagonal from the top left")

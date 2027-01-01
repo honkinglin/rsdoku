@@ -40,6 +40,9 @@ hints that explain their reasoning.
 - **Pick up where you left off.** Every move is saved, along with the undo
   history.
 - **Keyboard or touch**, with pencil marks, undo, redo and conflict marking.
+- **Mini Sudoku, 6×6.** Just the digits 1 to 6 and a few minutes, good for
+  beginners and children. It is under “Modes” in the browser, and `m` in the new
+  game panel of the terminal.
 - **Diagonal Sudoku.** Both long diagonals have each digit once, too. It comes in
   all five levels, under “Modes” in the browser, or with `x` in the new game
   panel of the terminal.
@@ -85,7 +88,7 @@ The keys are listed beside the board:
 | `u` / `r` | Undo / redo |
 | `?` | Hint |
 | `t` | Rules and techniques |
-| `g` | New game (then `x` for diagonal Sudoku) or daily puzzle |
+| `g` | New game (then `m` for 6×6 or `x` for diagonal Sudoku) or daily puzzle |
 | `b` | Best times and streak |
 | `q` | Quit |
 

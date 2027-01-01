@@ -47,6 +47,11 @@ impl DigitSet {
     /// The set of all nine digits.
     pub const ALL: Self = Self(0b1_1111_1111);
 
+    /// The digits from 1 to `last`, which is at most nine.
+    pub(crate) const fn up_to(last: usize) -> Self {
+        Self((1 << last) - 1)
+    }
+
     const fn bit(digit: Digit) -> u16 {
         1 << (digit.get() - 1)
     }

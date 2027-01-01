@@ -3,11 +3,12 @@ import { addDays, isDate } from "./dates.ts";
 
 export const LEVEL_NAMES = ["easy", "normal", "hard", "expert", "master"] as const;
 type LevelName = (typeof LEVEL_NAMES)[number];
-/** Daily puzzles count on their own, and so does each level of diagonal ones,
-    as their times do not compare with the others. */
-export type Category = LevelName | `diagonal-${LevelName}` | "daily";
+/** Daily puzzles count on their own, and so does each level of the other ways to
+    play, as their times do not compare. */
+export type Category = LevelName | `${"mini" | "diagonal"}-${LevelName}` | "daily";
 export const ALL_CATEGORIES: Category[] = [
   ...LEVEL_NAMES,
+  ...LEVEL_NAMES.map((level) => `mini-${level}` as const),
   ...LEVEL_NAMES.map((level) => `diagonal-${level}` as const),
   "daily",
 ];

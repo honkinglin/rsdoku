@@ -15,7 +15,7 @@ import {
 
 /** In the order to store them, so that the free game is the one to go on with
     unless there is a puzzle for a day. */
-export const SLOTS: Slot[] = ["diagonal", "free", "skill", "past", "daily"];
+export const SLOTS: Slot[] = ["mini", "diagonal", "free", "skill", "past", "daily"];
 
 /** What a player has here, for a backup or the cloud. */
 export function collect() {

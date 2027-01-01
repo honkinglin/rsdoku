@@ -9,7 +9,7 @@ use crate::{Digit, DigitSet, Position, Rules};
 ///
 /// Parses from and prints as 81 characters in row-major order. `.` and `0`
 /// both parse as empty, and whitespace is ignored. An `X` before them stands
-/// for [`Rules::Diagonal`].
+/// for [`Rules::Diagonal`], and an `M` for [`Rules::Mini`], which has 36.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Board {
     cells: [Option<Digit>; 81],
@@ -48,7 +48,7 @@ impl Board {
 
     /// Whether every cell has a digit, whether or not the digits are correct.
     pub fn is_full(&self) -> bool {
-        self.cells.iter().all(Option::is_some)
+        self.rules.cells().all(|pos| self.get(pos).is_some())
     }
 
     /// Whether the board is full and breaks no rules.
@@ -57,17 +57,21 @@ impl Board {
     }
 
     /// The digits not used by any peer of `pos`. The digit at `pos` itself is
-    /// ignored.
+    /// ignored. There are none if the [rules](Rules::has) have no such cell.
     pub fn candidates(&self, pos: Position) -> DigitSet {
+        if !self.rules.has(pos) {
+            return DigitSet::EMPTY;
+        }
         self.rules
             .peers(pos)
             .filter_map(|peer| self.get(peer))
             .collect::<DigitSet>()
             .complement()
+            .intersection(self.rules.digits())
     }
 
     /// Every cell whose digit is repeated in a row, column, box or, if
-    /// they count, diagonal.
+    /// they count, diagonal, or is not used with these rules.
     pub fn conflicts(&self) -> impl Iterator<Item = Position> {
         self.filled()
             .filter(|&(pos, digit)| !self.candidates(pos).contains(digit))
@@ -83,11 +87,13 @@ impl Default for Board {
 
 impl fmt::Display for Board {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.rules == Rules::Diagonal {
-            f.write_str("X")?;
+        match self.rules {
+            Rules::Classic => {}
+            Rules::Diagonal => f.write_str("X")?,
+            Rules::Mini => f.write_str("M")?,
         }
-        for cell in self.cells {
-            match cell {
+        for pos in self.rules.cells() {
+            match self.get(pos) {
                 Some(digit) => write!(f, "{digit}")?,
                 None => f.write_str(".")?,
             }
@@ -107,9 +113,10 @@ impl fmt::Debug for Board {
 #[non_exhaustive]
 pub enum ParseBoardError {
     /// The input contains a character other than a digit, `.` or whitespace,
-    /// or an `X` that is not at the start.
+    /// or an `X` or `M` that is not at the start.
     InvalidCharacter(char),
-    /// The input does not describe exactly 81 cells. Holds the number found.
+    /// The input does not describe exactly 81 cells, or 36 after an `M`. Holds
+    /// the number found.
     WrongLength(usize),
 }
 
@@ -117,7 +124,7 @@ impl fmt::Display for ParseBoardError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCharacter(c) => write!(f, "invalid character {c:?} in board"),
-            Self::WrongLength(n) => write!(f, "expected 81 cells, found {n}"),
+            Self::WrongLength(n) => write!(f, "expected 81 cells, or 36 after an M, found {n}"),
         }
     }
 }
@@ -128,24 +135,27 @@ impl FromStr for Board {
     type Err = ParseBoardError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut board = Self::EMPTY;
-        let mut count = 0;
         let mut chars = s.chars().filter(|c| !c.is_whitespace()).peekable();
-        if chars.next_if(|c| *c == 'X').is_some() {
-            board.rules = Rules::Diagonal;
-        }
+        let rules = match chars.next_if(|c| matches!(c, 'X' | 'M')) {
+            Some('X') => Rules::Diagonal,
+            Some(_) => Rules::Mini,
+            None => Rules::Classic,
+        };
+        let mut board = Self::empty(rules);
+        let mut cells = rules.cells();
+        let mut count = 0;
         for c in chars {
             let cell = match c {
                 '.' | '0' => None,
                 '1'..='9' => Digit::new(c as u8 - b'0'),
                 _ => return Err(ParseBoardError::InvalidCharacter(c)),
             };
-            if let Some(slot) = board.cells.get_mut(count) {
-                *slot = cell;
+            if let Some(pos) = cells.next() {
+                board.set(pos, cell);
             }
             count += 1;
         }
-        if count == 81 {
+        if count == rules.size() * rules.size() {
             Ok(board)
         } else {
             Err(ParseBoardError::WrongLength(count))

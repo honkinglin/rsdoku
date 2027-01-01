@@ -2,6 +2,7 @@
 // server use this, not the browser.
 import { LESSONS, type Lesson } from "./curriculum.ts";
 import type { Bilingual } from "./lesson-names.ts";
+import type { Kind } from "./puzzle-text.ts";
 
 /** Where search engines should send people, whichever copy of the site they
     come across. */
@@ -284,6 +285,7 @@ function renderArticle(lesson: Lesson | undefined, pick: Pick, link: (name: stri
 function renderSolver(pick: Pick, link: (name: string) => string): string {
   const button = (id: string, text: Bilingual, kind = "") =>
     `<button id="${id}" type="button"${kind}>${pick(text)}</button>`;
+  const kinds = renderKinds(pick);
   const techniques = LESSONS.filter(({ example }) => example).map(
     ({ id, title }) => `<li><a href="${link(`learn/${id}/`)}">${pick(title)}</a></li>`,
   );
@@ -302,13 +304,13 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
               ${button("erase", ["退格", "Erase"])}
               ${button("clear", ["清空", "Clear"])}
             </div>
-            <div class="choices"><label><input id="diagonal" type="checkbox" /> ${pick(["对角线数独：两条对角线也是 1–9", "Diagonal Sudoku: 1–9 on both diagonals, too"])}</label></div>
+            <div class="choices"><label>${pick(["玩法", "Kind of puzzle"])} ${kinds}</label></div>
             <p id="status" role="status"></p>
             <div class="more">
               ${button("solve", ["开始讲解", "Explain the steps"], ' class="primary"')}
               ${button("example", ["试试例题", "Try an example"])}
             </div>
-            <p class="keys">${pick(["键盘：1–9 填数，空格键跳过，退格擦除，方向键移动。也可以直接粘贴 81 个字符的题目", "Keyboard: 1–9 fill in, Space skips, Backspace erases, arrows move. You can also paste a puzzle of 81 characters"])}</p>
+            <p class="keys">${pick(["键盘：1–9 填数，空格键跳过，退格擦除，方向键移动。也可以直接粘贴题目，一格一个字符", "Keyboard: 1–9 fill in, Space skips, Backspace erases, arrows move. You can also paste a puzzle, with one character for each cell"])}</p>
           </div>
           <div id="solving" hidden>
             <section id="hint-panel" aria-labelledby="hint-name">
@@ -342,6 +344,16 @@ function renderSolver(pick: Pick, link: (name: string) => string): string {
 `;
 }
 
+/** A choice between the ways to play. */
+function renderKinds(pick: Pick): string {
+  const kinds: [Kind, Bilingual][] = [
+    ["classic", ["普通 9×9", "Classic 9×9"]],
+    ["mini", ["迷你 6×6", "Mini 6×6"]],
+    ["diagonal", ["对角线", "Diagonal"]],
+  ];
+  return `<select id="kind">${kinds.map(([kind, name]) => `<option value="${kind}">${pick(name)}</option>`).join("")}</select>`;
+}
+
 function renderPrint(pick: Pick, link: (name: string) => string): string {
   const levels: Bilingual[] = [["简单", "Easy"], ["普通", "Normal"], ["困难", "Hard"], ["专家", "Expert"], ["大师", "Master"]];
   const options = (values: number[], chosen: number) =>
@@ -355,7 +367,7 @@ function renderPrint(pick: Pick, link: (name: string) => string): string {
           <div class="choices">
             <label>${pick(["每页题数", "Puzzles on a page"])} <select id="per-page">${options([1, 2, 4, 6], 4)}</select></label>
             <label>${pick(["页数", "Pages of puzzles"])} <select id="page-count">${options([1, 2, 3, 4, 5], 1)}</select></label>
-            <label><input id="diagonal" type="checkbox" /> ${pick(["对角线数独", "Diagonal Sudoku"])}</label>
+            <label>${pick(["玩法", "Kind of puzzle"])} ${renderKinds(pick)}</label>
             <label><input id="with-answers" type="checkbox" checked /> ${pick(["附上答案", "Add the answers"])}</label>
           </div>
           <div class="more">

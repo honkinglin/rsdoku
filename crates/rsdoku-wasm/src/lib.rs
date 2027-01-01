@@ -42,6 +42,28 @@ impl From<core::Difficulty> for Difficulty {
     }
 }
 
+/// Which cells there are, and which of them must not share a digit.
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum Rules {
+    Classic,
+    /// The two long diagonals hold each digit once too.
+    Diagonal,
+    /// Digits 1 to 6 in the six rows and columns at the top left, with boxes of
+    /// two rows by three columns. The other cells stay empty.
+    Mini,
+}
+
+impl From<Rules> for core::Rules {
+    fn from(rules: Rules) -> Self {
+        match rules {
+            Rules::Classic => Self::Classic,
+            Rules::Diagonal => Self::Diagonal,
+            Rules::Mini => Self::Mini,
+        }
+    }
+}
+
 /// What happened to a move.
 #[wasm_bindgen]
 pub enum MoveResult {
@@ -140,7 +162,7 @@ impl HintStep {
         let unit_index = |unit| match unit {
             Unit::Row(index) => index as u8,
             Unit::Col(index) => 9 + index as u8,
-            Unit::Box(index) => 18 + index as u8,
+            Unit::Box(index) | Unit::MiniBox(index) => 18 + index as u8,
             Unit::Diagonal(index) => 27 + index as u8,
         };
         Self {
@@ -166,22 +188,25 @@ impl Game {
         Self(core::Game::new(*puzzle.givens()))
     }
 
-    /// Like `generate()`, but the two long diagonals hold each digit once too.
-    #[wasm_bindgen(js_name = generateDiagonal)]
-    pub fn generate_diagonal(seed: u64, difficulty: Difficulty) -> Self {
-        let rules = core::Rules::Diagonal;
-        let puzzle = core::Puzzle::generate_with(rules, seed, difficulty.into());
+    /// Like `generate()`, with other rules.
+    #[wasm_bindgen(js_name = generateWith)]
+    pub fn generate_with(rules: Rules, seed: u64, difficulty: Difficulty) -> Self {
+        let puzzle = core::Puzzle::generate_with(rules.into(), seed, difficulty.into());
         Self(core::Game::new(*puzzle.givens()))
     }
 
-    /// Whether the diagonals count.
-    #[wasm_bindgen(js_name = isDiagonal)]
-    pub fn is_diagonal(&self) -> bool {
-        self.0.givens().rules() == core::Rules::Diagonal
+    /// The rules of the puzzle being played.
+    pub fn rules(&self) -> Rules {
+        match self.0.givens().rules() {
+            core::Rules::Diagonal => Rules::Diagonal,
+            core::Rules::Mini => Rules::Mini,
+            // `Rules` is non-exhaustive, so a wildcard is required.
+            _ => Rules::Classic,
+        }
     }
 
     /// Starts a puzzle given as 81 digits, with 0 for empty cells, after an X
-    /// if the diagonals count. Throws unless it has exactly one solution.
+    /// if the diagonals count, or as 36 after an M. Throws unless it has exactly one solution.
     #[wasm_bindgen(js_name = fromPuzzle)]
     pub fn from_puzzle(text: &str) -> Result<Self, JsError> {
         let puzzle = core::Puzzle::from_givens(text.parse()?)

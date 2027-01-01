@@ -22,14 +22,23 @@ const GAP: u16 = 3;
 
 /// The size of the board. Both dimensions include the outer border.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Size {
+struct Size {
+    spacing: Spacing,
+    /// How many rows and columns there are.
+    count: u16,
+    /// How many rows a box has. All have three columns.
+    box_rows: u16,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Spacing {
     /// Lines between all cells, and room for nine notes in each.
     Large,
     /// Lines between boxes only, for ordinary windows.
     Compact,
 }
 
-impl Size {
+impl Spacing {
     const fn cell(self) -> (u16, u16) {
         match self {
             Self::Large => (5, 3),
@@ -37,30 +46,51 @@ impl Size {
         }
     }
 
-    const fn has_line(self, boundary: u16) -> bool {
-        matches!(self, Self::Large) || boundary.is_multiple_of(3)
+    const fn has_line(self, boundary: u16, in_box: u16) -> bool {
+        matches!(self, Self::Large) || boundary.is_multiple_of(in_box)
     }
 
-    /// Where the line before cell `index` is, given the size of a cell.
-    const fn line(self, index: u16, cell: u16) -> u16 {
+    /// Where the line before cell `index` is, given the size of a cell and how
+    /// many of them a box has in this direction.
+    const fn line(self, index: u16, cell: u16, in_box: u16) -> u16 {
         match self {
             Self::Large => index * (cell + 1),
-            Self::Compact => index * cell + index.div_ceil(3),
+            Self::Compact => index * cell + index.div_ceil(in_box),
+        }
+    }
+}
+
+impl Size {
+    const fn new(spacing: Spacing, rules: Rules) -> Self {
+        let (count, box_rows) = match rules {
+            Rules::Mini => (6, 2),
+            _ => (9, 3),
+        };
+        Self {
+            spacing,
+            count,
+            box_rows,
         }
     }
 
     const fn board(self) -> (u16, u16) {
-        let (width, height) = self.cell();
-        (self.line(9, width) + 1, self.line(9, height) + 1)
+        let (width, height) = self.spacing.cell();
+        (
+            self.spacing.line(self.count, width, 3) + 1,
+            self.spacing.line(self.count, height, self.box_rows) + 1,
+        )
     }
 
     /// Where a cell is, relative to the board.
     const fn cell_area(self, pos: Position) -> Rect {
-        let (width, height) = self.cell();
+        let (width, height) = self.spacing.cell();
         let (row, col) = (pos.row() as u16, pos.col() as u16);
-        let (x, y) = match self {
-            Self::Large => (self.line(col, width) + 1, self.line(row, height) + 1),
-            Self::Compact => (col * width + col / 3 + 1, row * height + row / 3 + 1),
+        let (x, y) = match self.spacing {
+            Spacing::Large => (col * (width + 1) + 1, row * (height + 1) + 1),
+            Spacing::Compact => (
+                col * width + col / 3 + 1,
+                row * height + row / self.box_rows + 1,
+            ),
         };
         Rect::new(x, y, width, height)
     }
@@ -72,10 +102,12 @@ pub fn draw(frame: &mut Frame, app: &App) {
         let (width, height) = size.board();
         area.width >= width + GAP + PANEL_WIDTH && area.height >= height + 2
     };
-    let size = if fits(Size::Large) {
-        Size::Large
+    let rules = app.game.givens().rules();
+    let large = Size::new(Spacing::Large, rules);
+    let size = if fits(large) {
+        large
     } else {
-        Size::Compact
+        Size::new(Spacing::Compact, rules)
     };
     let (width, height) = size.board();
     if area.width < width || area.height < height + 2 {
@@ -141,6 +173,7 @@ fn title_line(app: &App) -> Line<'static> {
             let name = app.lang.pick(chinese, english).to_owned();
             let label = match app.game.givens().rules() {
                 Rules::Diagonal => app.lang.pick("  对角线，难度 ", "  Diagonal, level "),
+                Rules::Mini => app.lang.pick("  6×6，难度 ", "  6×6, level "),
                 _ => app.lang.pick("  难度 ", "  Level "),
             };
             (label, name)
@@ -186,7 +219,7 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
     let current = board.get(app.cursor);
     let step = app.hint_step();
 
-    for pos in Position::all() {
+    for pos in board.rules().cells() {
         let digit = board.get(pos);
         let mut background = Style::new();
         if let Some(step) = step {
@@ -219,13 +252,13 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
                 Some(_) => app.hint_candidates(pos),
                 None => (app.game.notes(pos), DigitSet::EMPTY),
             };
-            if size == Size::Compact && step.is_none() && kept.len() > 2 {
+            if size.spacing == Spacing::Compact && step.is_none() && kept.len() > 2 {
                 // Side by side, full cells would run together and hide the
                 // digits. The panel lists the notes at the cursor.
                 let dim = Style::new().add_modifier(Modifier::DIM);
                 buffer.set_string(cell.x + 1, cell.y, "…", dim);
             } else {
-                draw_notes(buffer, cell, size, kept, removed);
+                draw_notes(buffer, cell, size.spacing, kept, removed);
             }
             continue;
         };
@@ -247,7 +280,13 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
     }
 }
 
-fn draw_notes(buffer: &mut Buffer, cell: Rect, size: Size, kept: DigitSet, removed: DigitSet) {
+fn draw_notes(
+    buffer: &mut Buffer,
+    cell: Rect,
+    spacing: Spacing,
+    kept: DigitSet,
+    removed: DigitSet,
+) {
     let crossed_out = Style::new()
         .fg(Color::White)
         .bg(Color::Red)
@@ -264,14 +303,14 @@ fn draw_notes(buffer: &mut Buffer, cell: Rect, size: Size, kept: DigitSet, remov
     for (index, digit) in all.iter().enumerate() {
         let index = index as u16;
         let place = u16::from(digit.get() - 1);
-        let (x, y) = match size {
-            Size::Large => (place % 3 * 2, place / 3),
+        let (x, y) = match spacing {
+            Spacing::Large => (place % 3 * 2, place / 3),
             // Not all of them fit. The panel lists the rest.
-            Size::Compact if index == 2 && all.len() > 3 => {
+            Spacing::Compact if index == 2 && all.len() > 3 => {
                 buffer.set_string(cell.x + 2, cell.y, "+", Style::new());
                 break;
             }
-            Size::Compact => (index, 0),
+            Spacing::Compact => (index, 0),
         };
         buffer.set_string(cell.x + x, cell.y + y, digit.to_string(), style(digit));
     }
@@ -279,19 +318,21 @@ fn draw_notes(buffer: &mut Buffer, cell: Rect, size: Size, kept: DigitSet, remov
 
 /// Draws the lines between cells, heavier around boxes.
 fn draw_grid(buffer: &mut Buffer, area: Rect, size: Size) {
-    let (width, height) = size.cell();
-    let line_at = |offset: u16, cell: u16| {
-        (0..=9).find(|&index| size.has_line(index) && size.line(index, cell) == offset)
+    let (width, height) = size.spacing.cell();
+    let line_at = |offset: u16, cell: u16, in_box: u16| {
+        (0..=size.count).find(|&index| {
+            size.spacing.has_line(index, in_box) && size.spacing.line(index, cell, in_box) == offset
+        })
     };
     for y in 0..area.height {
         for x in 0..area.width {
-            let symbol = match (line_at(x, width), line_at(y, height)) {
+            let symbol = match (line_at(x, width, 3), line_at(y, height, size.box_rows)) {
                 (None, None) => continue,
                 (Some(col), None) if col % 3 == 0 => "┃",
                 (Some(_), None) => "│",
-                (None, Some(row)) if row % 3 == 0 => "━",
+                (None, Some(row)) if row % size.box_rows == 0 => "━",
                 (None, Some(_)) => "─",
-                (Some(col), Some(row)) => junction(col, row),
+                (Some(col), Some(row)) => junction(size, col, row),
             };
             buffer.set_string(
                 area.x + x,
@@ -303,8 +344,11 @@ fn draw_grid(buffer: &mut Buffer, area: Rect, size: Size) {
     }
 }
 
-const fn junction(col: u16, row: u16) -> &'static str {
-    let (heavy_col, heavy_row) = (col.is_multiple_of(3), row.is_multiple_of(3));
+const fn junction(size: Size, col: u16, row: u16) -> &'static str {
+    let (heavy_col, heavy_row) = (col.is_multiple_of(3), row.is_multiple_of(size.box_rows));
+    // The last line counts as the ninth.
+    let col = if col == size.count { 9 } else { col };
+    let row = if row == size.count { 9 } else { row };
     match (col, row) {
         (0, 0) => "┏",
         (9, 0) => "┓",
@@ -434,6 +478,13 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
                     _ => lang.pick("对角线数独：关", "Diagonal Sudoku: off"),
                 },
             ));
+            lines.push(key_line(
+                "m",
+                match rules {
+                    Rules::Mini => lang.pick("6×6 迷你数独：开", "Mini 6×6 Sudoku: on"),
+                    _ => lang.pick("6×6 迷你数独：关", "Mini 6×6 Sudoku: off"),
+                },
+            ));
             lines.push(key_line("Esc", lang.pick("继续这局", "Keep playing")));
         }
         Panel::Shared(_) => {
@@ -552,6 +603,7 @@ fn stats_lines(stats: &Stats, streak: u32, lang: Lang, width: u16) -> Vec<Line<'
         let (chinese, english) = match category {
             Category::Level(difficulty) => level(difficulty),
             Category::Diagonal => ("对角线数独", "Diagonal"),
+            Category::Mini => ("6×6 迷你", "Mini 6×6"),
             Category::Daily => ("每日一题", "Daily puzzle"),
         };
         let tally = stats.tally(category);
@@ -702,6 +754,43 @@ mod tests {
             }
         }
         assert!(!text(&render(&app(), 80, 24)).contains('·'));
+    }
+
+    #[test]
+    fn mini_boards_have_six_cells() {
+        let givens = format!("M{}6", ".".repeat(35)).parse().unwrap();
+        for (lang, title) in [(Lang::Chinese, "6×6，难度"), (Lang::English, "6×6, level")] {
+            let mut app = App::new(Game::new(givens), Details::new_game(), lang);
+            app.cursor = Position::new(0, 0).unwrap();
+            let screen = text(&render(&app, 50, 24));
+            let empty = "┃         ┃         ┃";
+            let board = [
+                "┏━━━━━━━━━┳━━━━━━━━━┓",
+                empty,
+                empty,
+                "┣━━━━━━━━━╋━━━━━━━━━┫",
+                empty,
+                empty,
+                "┣━━━━━━━━━╋━━━━━━━━━┫",
+                empty,
+                "┃         ┃       6 ┃",
+                "┗━━━━━━━━━┻━━━━━━━━━┛",
+            ];
+            let lines: Vec<_> = screen.lines().collect();
+            assert!(lines[0].contains(title), "no {title:?} in\n{screen}");
+            for (line, expected) in lines[2..].iter().zip(board) {
+                assert!(line.contains(expected), "no {expected:?} in\n{screen}");
+            }
+            let large = text(&render(&app, 80, 30));
+            for line in [
+                "┏━━━━━┯━━━━━┯━━━━━┳━━━━━┯━━━━━┯━━━━━┓",
+                "┠─────┼─────┼─────╂─────┼─────┼─────┨",
+                "┣━━━━━┿━━━━━┿━━━━━╋━━━━━┿━━━━━┿━━━━━┫",
+                "┗━━━━━┷━━━━━┷━━━━━┻━━━━━┷━━━━━┷━━━━━┛",
+            ] {
+                assert!(large.contains(line), "no {line:?} in\n{large}");
+            }
+        }
     }
 
     #[test]

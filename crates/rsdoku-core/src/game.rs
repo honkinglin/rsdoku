@@ -40,6 +40,8 @@ pub enum MoveError {
     GivenCell,
     /// Notes can only be made in empty cells.
     FilledCell,
+    /// The [rules](crate::Rules) have no such cell or digit.
+    OffBoard,
 }
 
 impl fmt::Display for MoveError {
@@ -47,6 +49,7 @@ impl fmt::Display for MoveError {
         f.write_str(match self {
             Self::GivenCell => "starting clues cannot be changed",
             Self::FilledCell => "notes can only be made in empty cells",
+            Self::OffBoard => "the board has no such cell or digit",
         })
     }
 }
@@ -199,7 +202,8 @@ impl Game {
     /// notes. Cells with notes are left alone, as the player may have ruled
     /// something out there. It is a single move for [`undo`](Self::undo).
     pub fn fill_notes(&mut self) {
-        let changes = Position::all()
+        let cells = self.board.rules().cells();
+        let changes = cells
             .filter(|&pos| self.board.get(pos).is_none() && self.notes(pos).is_empty())
             .map(|pos| {
                 let notes = self.board.candidates(pos);
@@ -306,6 +310,14 @@ impl Game {
     fn apply(&mut self, changes: Vec<(Position, Cell)>) -> Result<(), MoveError> {
         if changes.iter().any(|&(pos, _)| self.is_given(pos)) {
             return Err(MoveError::GivenCell);
+        }
+        let rules = self.board.rules();
+        let fits = |&(pos, cell): &(Position, Cell)| {
+            let digits = DigitSet::from_iter(cell.digit).union(cell.notes);
+            rules.has(pos) && digits.union(rules.digits()) == rules.digits()
+        };
+        if !changes.iter().all(fits) {
+            return Err(MoveError::OffBoard);
         }
         let mut effective = Move::new();
         for (pos, after) in changes {

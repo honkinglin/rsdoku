@@ -48,8 +48,8 @@ function openTab(name: string) {
 
 function categoryNames(): [Category, string][] {
   return [
-    ...[false, true].flatMap((isDiagonal) =>
-      LEVEL_ORDER.map((level): [Category, string] => [categoryOf(level, isDiagonal), pick(...nameLevel(level, isDiagonal))]),
+    ...(["classic", "mini", "diagonal"] as const).flatMap((kind) =>
+      LEVEL_ORDER.map((level): [Category, string] => [categoryOf(level, kind), pick(...nameLevel(level, kind))]),
     ),
     ["daily", pick("每日一题", "Daily puzzle")],
   ];
@@ -60,8 +60,8 @@ function showOverview() {
   element("stats-rows").replaceChildren(
     ...categoryNames().flatMap(([category, name]) => {
       const { solved, best } = stats.tallies[category];
-      // Those who do not play them need not see five more rows.
-      if (category.startsWith("diagonal") && solved === 0) return [];
+      // Those who do not play them need not see ten more rows.
+      if (/^(mini|diagonal)-/.test(category) && solved === 0) return [];
       const row = document.createElement("tr");
       const heading = document.createElement("th");
       heading.scope = "row";

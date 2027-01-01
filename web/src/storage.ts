@@ -1,6 +1,8 @@
 import { Game } from "../wasm/rsdoku_wasm.js";
 import { put } from "./changes";
 import { isDate } from "./dates";
+import { kindOf } from "./kinds";
+import type { Kind } from "./puzzle-text";
 import { type Earned, parseEarned } from "./achievements";
 import { type GameRecord, mergeRecords, parseRecords } from "./records";
 import { type Stats, parseStats } from "./stats";
@@ -8,7 +10,7 @@ import { type Stats, parseStats } from "./stats";
 /** Games that are kept apart, so that none replaces another: today's puzzle, one
     from an earlier day, one to practice a technique, one in which the
     diagonals count, and any other. */
-export type Slot = "free" | "daily" | "past" | "skill" | "diagonal";
+export type Slot = "free" | "daily" | "past" | "skill" | "diagonal" | "mini";
 
 export interface Session {
   slot: Slot;
@@ -33,6 +35,7 @@ export const GAME_KEYS: Record<Slot, string> = {
   past: "rsdoku.past",
   skill: "rsdoku.skill",
   diagonal: "rsdoku.diagonal",
+  mini: "rsdoku.mini",
 };
 const LAST_SLOT_KEY = "rsdoku.last";
 const STATS_KEY = "rsdoku.stats";
@@ -106,6 +109,9 @@ export function restore(slot: Slot): Session | "none" | "unreadable" {
   }
 }
 
+/** How the games in a slot are played. */
+export const kindIn = (slot: Slot): Kind => (slot === "diagonal" || slot === "mini" ? slot : "classic");
+
 /** Reads what `store` wrote. */
 export function readSession(slot: Slot, text: unknown): Session | "none" | "unreadable" {
   if (typeof text !== "string") return "none";
@@ -114,7 +120,7 @@ export function readSession(slot: Slot, text: unknown): Session | "none" | "unre
     const isDaily = slot === "daily" || slot === "past";
     if (isDaily && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
-    if (game.isDiagonal() !== (slot === "diagonal")) return "unreadable";
+    if (kindOf(game) !== kindIn(slot)) return "unreadable";
     const untouched = !game.canUndo() && !game.canRedo();
     return {
       slot,

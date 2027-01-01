@@ -1,7 +1,7 @@
 import { type Achievement } from "./achievements";
 import { nameDate } from "./daily";
 import { pick } from "./language";
-import { splitPuzzle } from "./puzzle-text";
+import { sizeOf, splitPuzzle } from "./puzzle-text";
 import { formatTime } from "./stats";
 
 // Always in light colors, whatever the player prefers: others will see it.
@@ -92,9 +92,10 @@ function drawCells(context: CanvasRenderingContext2D, badge: string, left: numbe
 }
 
 function drawBoard(context: CanvasRenderingContext2D, puzzle: string, left: number, top: number, size: number) {
-  const cell = size / 9;
-  const { isDiagonal, cells } = splitPuzzle(puzzle);
-  if (isDiagonal) {
+  const { kind, cells } = splitPuzzle(puzzle);
+  const count = sizeOf(kind);
+  const cell = size / count;
+  if (kind === "diagonal") {
     context.strokeStyle = THIN;
     context.lineWidth = 3;
     // As on the board, with gaps where the digits are.
@@ -115,11 +116,15 @@ function drawBoard(context: CanvasRenderingContext2D, puzzle: string, left: numb
     if (digit === "0") return;
     context.fillText(digit, left + ((index % 9) + 0.5) * cell, top + (Math.floor(index / 9) + 0.72) * cell);
   });
-  const line = (offset: number, width: number, color: string) => {
+  const rowsInBox = kind === "mini" ? 2 : 3;
+  // Heavy lines go on top.
+  for (const [width, color] of [[2, THIN], [6, INK]] as const) {
     context.fillStyle = color;
-    context.fillRect(left + offset - width / 2, top - 3, width, size + 6);
-    context.fillRect(left - 3, top + offset - width / 2, size + 6, width);
-  };
-  for (let index = 1; index < 9; index += 1) if (index % 3) line(index * cell, 2, THIN);
-  for (let index = 0; index <= 9; index += 3) line(index * cell, 6, INK);
+    for (let index = 0; index <= count; index += 1) {
+      const offset = index * cell - width / 2;
+      const isHeavy = width === 6;
+      if ((index % 3 === 0) === isHeavy) context.fillRect(left + offset, top - 3, width, size + 6);
+      if ((index % rowsInBox === 0) === isHeavy) context.fillRect(left - 3, top + offset, size + 6, width);
+    }
+  }
 }

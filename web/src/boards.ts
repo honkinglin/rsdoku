@@ -1,10 +1,10 @@
 import { Game, type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import examples from "./examples.json";
-import { buildGrid, drawChain, drawDiagonals, hintNotes, isAlternate, setDigit } from "./grid";
+import { buildGrid, drawChain, hintNotes, isAlternate, setDigit, setKind } from "./grid";
 import { digitsIn, explain, unitContains, unitsAt } from "./hint";
 import { pick } from "./language";
 import { buildPractice } from "./practice";
-import { splitPuzzle } from "./puzzle-text";
+import { type Kind, splitPuzzle } from "./puzzle-text";
 
 const SOLVED =
   "659178234728634951314259786187463592542981367936725418891342675473516829265897143";
@@ -19,18 +19,20 @@ export function rulesBoards(onDone: () => void): HTMLElement[] {
   const diagram = drawDiagram(SOLVED, caption, (cell, index) => {
     cell.classList.toggle(
       "unit",
-      units.some((unit) => unitContains(unit, index)),
+      units.some((unit) => unitContains(unit, index, "classic")),
     );
   });
   return [diagram, buildPractice(SOLVED, null, onDone)];
 }
 
+const MINI = "M...2...1.4562.614......2.63..4.25631";
+
 /** The only easy step here is on a diagonal. */
 const DIAGONAL = "X.8.......53.7.2....41.68...12368475965927....478....26.9..2.46..64......81.4.69..";
 
-/** What a diagonal is good for, and practice. */
-export function diagonalBoards(onDone: () => void): HTMLElement[] {
-  return stepBoards(DIAGONAL, Technique.HiddenSingle, onDone);
+/** How another way to play begins, and practice. */
+export function kindBoards(kind: "mini" | "diagonal", onDone: () => void): HTMLElement[] {
+  return stepBoards(kind === "mini" ? MINI : DIAGONAL, Technique.HiddenSingle, onDone);
 }
 
 /** An example of a technique, and practice. */
@@ -39,18 +41,18 @@ export function techniqueBoards(example: keyof typeof examples, onDone: () => vo
 }
 
 function stepBoards(example: string, technique: Technique, onDone: () => void): HTMLElement[] {
-  const { isDiagonal, cells: puzzle } = splitPuzzle(example);
+  const { kind, cells: puzzle } = splitPuzzle(example);
   const game = Game.fromPuzzle(example);
   const step = game.hint()[0];
   game.free();
   if (step?.technique !== technique) throw new Error(`no ${Technique[technique]} in its example`);
 
-  const units = unitsOf(step);
-  const blockers = blockersOf(step, puzzle);
-  const diagram = drawDiagram(puzzle, explain(step, true, isDiagonal), (cell, index) => {
+  const units = unitsOf(step, kind);
+  const blockers = blockersOf(step, puzzle, kind);
+  const diagram = drawDiagram(puzzle, explain(step, true, kind), (cell, index) => {
     cell.classList.toggle(
       "unit",
-      units.some((unit) => unitContains(unit, index)),
+      units.some((unit) => unitContains(unit, index, kind)),
     );
     cell.classList.toggle("pattern", step.cells.includes(index));
     cell.classList.toggle("alternate", isAlternate(step, index));
@@ -61,7 +63,7 @@ function stepBoards(example: string, technique: Technique, onDone: () => void): 
   });
   const grid = diagram.querySelector<HTMLElement>(".grid");
   if (grid) {
-    drawDiagonals(grid, isDiagonal);
+    setKind(grid, kind);
     drawChain(grid, step);
   }
   return [diagram, buildPractice(example, technique, onDone)];
@@ -69,23 +71,23 @@ function stepBoards(example: string, technique: Technique, onDone: () => void): 
 
 /** The units to shade. A naked single is not about one unit, but follows from
     all three around its cell. */
-function unitsOf(step: HintStep): number[] {
+function unitsOf(step: HintStep, kind: Kind): number[] {
   const [cell] = step.cells;
   if (step.technique !== Technique.NakedSingle || cell === undefined) return [...step.units];
-  return unitsAt(cell, false);
+  return unitsAt(cell, kind);
 }
 
 /** The digits that keep a hidden single out of the other cells of its unit. */
-function blockersOf(step: HintStep, puzzle: string): number[] {
+function blockersOf(step: HintStep, puzzle: string, kind: Kind): number[] {
   const [unit] = step.units;
   if (step.technique !== Technique.HiddenSingle || unit === undefined) return [];
   const digit = digitsIn(step.digits).join("");
   const indices = [...puzzle].map((_, index) => index);
-  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(unit, index));
+  const empty = indices.filter((index) => puzzle[index] === "." && unitContains(unit, index, kind));
   return indices.filter(
     (index) =>
       puzzle[index] === digit &&
-      empty.some((cell) => unitsAt(cell, false).some((unit) => unitContains(unit, index))),
+      empty.some((cell) => unitsAt(cell, kind).some((unit) => unitContains(unit, index, kind))),
   );
 }
 

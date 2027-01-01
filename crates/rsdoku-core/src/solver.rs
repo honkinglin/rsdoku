@@ -35,7 +35,7 @@ pub(crate) fn random_solution(rules: Rules, rng: &mut Rng) -> Board {
 /// left in some unit.
 struct Search<'a> {
     board: Board,
-    /// Digits already placed in each unit; see [`units`].
+    /// Digits already placed in each unit; see [`index_of`].
     used: [DigitSet; UNITS],
     first: Option<Board>,
     /// When present, branches are tried in random order.
@@ -64,6 +64,7 @@ impl<'a> Search<'a> {
         units(self.board.rules(), pos)
             .fold(DigitSet::EMPTY, |set, unit| set.union(self.used[unit]))
             .complement()
+            .intersection(self.board.rules().digits())
     }
 
     fn place(&mut self, pos: Position, digit: Digit) {
@@ -81,7 +82,8 @@ impl<'a> Search<'a> {
     }
 
     fn empty_cells(&self) -> impl Iterator<Item = Position> {
-        Position::all().filter(|&pos| self.board.get(pos).is_none())
+        let cells = self.board.rules().cells();
+        cells.filter(|&pos| self.board.get(pos).is_none())
     }
 
     /// The placements to try next, exactly one of which is in any given
@@ -108,9 +110,11 @@ impl<'a> Search<'a> {
 
         let (pos, candidates) = best?;
         if candidates.len() > 1 {
-            let tightest = (0..rules.units().count())
+            let tightest = rules
+                .units()
+                .map(index_of)
                 .flat_map(|unit| {
-                    let missing = self.used[unit].complement();
+                    let missing = self.used[unit].complement().intersection(rules.digits());
                     missing.iter().map(move |digit| (unit, digit))
                 })
                 .map(|(unit, digit)| (places[unit][usize::from(digit.get() - 1)], unit, digit))
@@ -159,13 +163,27 @@ impl<'a> Search<'a> {
 /// Rows, columns, boxes and diagonals.
 const UNITS: usize = 29;
 
-/// Indices of the units containing `pos`, with rows numbered from 0, columns
-/// from 9, boxes from 18 and diagonals, if they count, from 27.
+/// Where a unit is in such a list.
+const fn index_of(unit: Unit) -> usize {
+    match unit {
+        Unit::Row(index) => index,
+        Unit::Col(index) => 9 + index,
+        Unit::Box(index) | Unit::MiniBox(index) => 18 + index,
+        Unit::Diagonal(index) => 27 + index,
+    }
+}
+
+/// Indices of the units containing `pos`.
 fn units(rules: Rules, pos: Position) -> impl Iterator<Item = usize> {
     let diagonals = (0..2)
-        .filter(move |&index| rules == Rules::Diagonal && Unit::Diagonal(index).contains(pos))
-        .map(|index| 27 + index);
-    [pos.row(), 9 + pos.col(), 18 + pos.box_index()]
-        .into_iter()
-        .chain(diagonals)
+        .map(Unit::Diagonal)
+        .filter(move |unit| rules == Rules::Diagonal && unit.contains(pos));
+    [
+        Unit::Row(pos.row()),
+        Unit::Col(pos.col()),
+        rules.box_of(pos),
+    ]
+    .into_iter()
+    .chain(diagonals)
+    .map(index_of)
 }

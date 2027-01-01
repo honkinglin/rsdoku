@@ -1,7 +1,7 @@
 import { type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import { pick } from "./language";
 import { NAMES } from "./lesson-names";
-import { diagonalsAt } from "./puzzle-text";
+import { boxOf, diagonalsAt, isOnBoard, type Kind } from "./puzzle-text";
 
 /** The digits in a bit set, where bit `d - 1` stands for digit `d`. */
 export function digitsIn(bits: number): number[] {
@@ -9,16 +9,20 @@ export function digitsIn(bits: number): number[] {
 }
 
 /** The cells of a unit, numbered as in `HintStep.units`. */
-export function unitContains(unit: number, cell: number): boolean {
-  const row = Math.floor(cell / 9);
-  const col = cell % 9;
-  const box = Math.floor(row / 3) * 3 + Math.floor(col / 3);
-  return unit === row || unit === 9 + col || unit === 18 + box || diagonalsAt(cell).includes(unit - 27);
+export function unitContains(unit: number, cell: number, kind: Kind): boolean {
+  if (!isOnBoard(cell, kind)) return false;
+  return (
+    unit === Math.floor(cell / 9) ||
+    unit === 9 + (cell % 9) ||
+    unit === 18 + boxOf(cell, kind) ||
+    diagonalsAt(cell).includes(unit - 27)
+  );
 }
 
 /** The units that a cell is in. */
-export function unitsAt(cell: number, isDiagonal: boolean): number[] {
-  return Array.from({ length: isDiagonal ? 29 : 27 }, (_, unit) => unit).filter((unit) => unitContains(unit, cell));
+export function unitsAt(cell: number, kind: Kind): number[] {
+  const units = Array.from({ length: kind === "diagonal" ? 29 : 27 }, (_, unit) => unit);
+  return units.filter((unit) => unitContains(unit, cell, kind));
 }
 
 export function nameCell(cell: number): string {
@@ -51,13 +55,14 @@ function splitDigits(step: HintStep): [pair: number, shared: string] {
 }
 
 /** Explains a step. `isFirst` is false if earlier steps ruled something out. */
-export function explain(step: HintStep, isFirst: boolean, isDiagonal = false): string {
+export function explain(step: HintStep, isFirst: boolean, kind: Kind): string {
   const text = pick(explainInChinese, explainInEnglish)(step, isFirst);
-  return isDiagonal ? nameDiagonals(text) : text;
+  return nameUnits(text, kind);
 }
 
-/** Adds the diagonals to where a text lists the kinds of units. */
-export function nameDiagonals(text: string): string {
+/** Adds the diagonals to where a text lists the kinds of units, if they count. */
+export function nameUnits(text: string, kind: Kind): string {
+  if (kind !== "diagonal") return text;
   return text
     .replaceAll("同行、同列或同宫", "同行、同列、同宫或同对角线")
     .replaceAll("某一行、列或宫里", "某一行、列、宫或对角线里")

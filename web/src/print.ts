@@ -1,8 +1,10 @@
-import init, { Difficulty, Game } from "../wasm/rsdoku_wasm.js";
+import init, { Difficulty } from "../wasm/rsdoku_wasm.js";
 import { element } from "./dom";
-import { buildGrid, drawDiagonals, setDigit } from "./grid";
+import { buildGrid, setDigit, setKind } from "./grid";
+import { newGame } from "./kinds";
 import { pick } from "./language";
 import { LEVELS } from "./levels";
+import type { Kind } from "./puzzle-text";
 
 /** How many answers fit on a page. */
 const ANSWERS_PER_PAGE = 12;
@@ -11,7 +13,7 @@ const levels = element("levels");
 const perPage = element<HTMLSelectElement>("per-page");
 const pageCount = element<HTMLSelectElement>("page-count");
 const withAnswers = element<HTMLInputElement>("with-answers");
-const diagonal = element<HTMLInputElement>("diagonal");
+const kinds = element<HTMLSelectElement>("kind");
 const sheets = element("sheets");
 
 interface Printed {
@@ -36,7 +38,7 @@ export async function start() {
     });
   }
   for (const control of [perPage, pageCount, withAnswers]) control.addEventListener("change", render);
-  diagonal.addEventListener("change", renew);
+  kinds.addEventListener("change", renew);
   element("renew").addEventListener("click", renew);
   element("print").addEventListener("click", () => window.print());
   render();
@@ -47,9 +49,10 @@ function renew() {
   render();
 }
 
+const kindToPrint = () => kinds.value as Kind;
+
 function makePuzzle(): Printed {
-  const [seed = 0n] = crypto.getRandomValues(new BigUint64Array(1));
-  const game = diagonal.checked ? Game.generateDiagonal(seed, difficulty) : Game.generate(seed, difficulty);
+  const game = newGame(kindToPrint(), difficulty);
   const printed = { puzzle: game.digits(), solution: game.solution() };
   game.free();
   return printed;
@@ -64,8 +67,13 @@ function render() {
   while (puzzles.length < count) puzzles.push(makePuzzle());
 
   const level = pick(...LEVELS[difficulty]);
+  const name = {
+    classic: pick("数独", "Sudoku"),
+    diagonal: pick("对角线数独", "Diagonal Sudoku"),
+    mini: pick("6×6 数独", "6×6 Sudoku"),
+  }[kindToPrint()];
   const pages = split(count, size).map((numbers) =>
-    buildSheet(diagonal.checked ? pick(`对角线数独，${level}`, `Diagonal Sudoku, ${level.toLowerCase()}`) : pick(`数独，${level}`, `Sudoku, ${level.toLowerCase()}`), numbers, size, false),
+    buildSheet(`${name}${pick("，", ", ")}${pick(level, level.toLowerCase())}`, numbers, size, false),
   );
   const answers = withAnswers.checked
     ? split(count, ANSWERS_PER_PAGE).map((numbers) =>
@@ -120,7 +128,7 @@ function buildPuzzle(number: number, solved: boolean): HTMLElement {
     cell.classList.toggle("given", puzzle[index] !== 0);
     if (digit !== 0) setDigit(cell, digit);
   });
-  drawDiagonals(grid, diagonal.checked);
+  setKind(grid, kindToPrint());
   figure.append(caption, grid);
   return figure;
 }

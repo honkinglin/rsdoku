@@ -50,6 +50,9 @@ impl Difficulty {
             (Rules::Diagonal, Self::Hard) => 26,
             (Rules::Diagonal, Self::Expert) => 25,
             (Rules::Diagonal, Self::Master) => 24,
+            (Rules::Mini, Self::Easy) => 18,
+            // With more clues, hardly any needs more than hidden singles.
+            (Rules::Mini, _) => 10,
         }
     }
 
@@ -126,7 +129,7 @@ impl Puzzle {
 /// Clears cells in random order, keeping the solution unique, until `target`
 /// clues remain. Returns `None` if that is not possible in this order.
 fn dig(solution: Board, target: usize, rng: &mut Rng) -> Option<Board> {
-    let mut order: Vec<Position> = Position::all().collect();
+    let mut order: Vec<Position> = solution.rules().cells().collect();
     rng.shuffle(&mut order);
 
     let mut board = solution;

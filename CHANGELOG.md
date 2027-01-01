@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Mini Sudoku on a board of 6×6, with the digits 1 to 6. It only takes a few
+  minutes and is a good first puzzle. It comes in all five levels, in the browser
+  under “Modes” and in the terminal with `m` in the new game panel, with hints, a
+  lesson, statistics, the solver and printing. As text, such a puzzle is an `M`
+  and 36 digits.
 - Diagonal Sudoku, where both long diagonals have each digit once, too. It comes
   in all five levels, in the browser under “Modes” and in the terminal with `x`
   in the new game panel. Hints use the diagonals, games and statistics are kept
@@ -9,8 +14,8 @@
   printing know the rule as well. As text, such a puzzle starts with an `X`,
   which earlier versions refuse to open. Seeds give the same classic puzzles as
   before.
-- In the library, a `Board` has `Rules`, which list its units and the peers of a
-  cell. They replace `Unit::all` and `Position::peers`.
+- In the library, a `Board` has `Rules`, which list its cells, its units and the
+  peers of a cell. They replace `Unit::all` and `Position::peers`.
 - A fifth difficulty, master, which takes an XYZ-wing, a unique rectangle, simple
   coloring or an XY-chain. Hints explain all four, and the website draws a line
   along chains. Each has a lesson and puzzles to practice on the website, and a
@@ -38,7 +43,7 @@
 - After a win on the website, see which techniques the puzzle took, and its
   hardest step explained in the solver.
 - See on the website how your times develop, with the last 30 games of each level
-  in a chart, and earn 13 achievements for playing and learning. Both stay in
+  in a chart, and earn 14 achievements for playing and learning. Both stay in
   the browser and are part of backups.
 - Share an image of a result or an achievement. The puzzle is on it, but not the
   solution.

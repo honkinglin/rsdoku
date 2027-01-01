@@ -1,7 +1,9 @@
 import { type HintStep, Technique } from "../wasm/rsdoku_wasm.js";
 import { digitsIn } from "./hint";
+import { type Kind, sizeOf } from "./puzzle-text";
 
-/** Fills an element with nine rows of nine cells, and returns the cells. */
+/** Fills an element with nine rows of nine cells, and returns the cells. Smaller
+    boards hide some of them; see `setKind`. */
 export function buildGrid(grid: HTMLElement): HTMLElement[] {
   grid.classList.add("grid");
   return Array.from({ length: 9 }, () => {
@@ -35,11 +37,12 @@ const ARROWS: Record<string, [row: number, col: number]> = {
 };
 
 /** The cell that an arrow key leads to, or undefined for other keys. */
-export function followArrow(key: string, from: number): number | undefined {
+export function followArrow(key: string, from: number, kind: Kind): number | undefined {
   const step = ARROWS[key];
   if (!step) return undefined;
-  const row = Math.min(8, Math.max(0, Math.floor(from / 9) + step[0]));
-  const col = Math.min(8, Math.max(0, (from % 9) + step[1]));
+  const last = sizeOf(kind) - 1;
+  const row = Math.min(last, Math.max(0, Math.floor(from / 9) + step[0]));
+  const col = Math.min(last, Math.max(0, (from % 9) + step[1]));
   return row * 9 + col;
 }
 
@@ -66,12 +69,12 @@ export function isAlternate({ technique, cells }: HintStep, index: number): bool
   return technique === Technique.SimpleColoring && cells.indexOf(index) % 2 === 1;
 }
 
-/** Draws the two long diagonals if they count, or removes them. */
-export function drawDiagonals(grid: HTMLElement, isDiagonal: boolean) {
+/** Gives a grid the cells and lines of a way to play. */
+export function setKind(grid: HTMLElement, kind: Kind) {
+  grid.classList.toggle("mini", kind === "mini");
   const drawn = grid.querySelector(".diagonals");
-  if (isDiagonal === !!drawn) return;
-  if (drawn) drawn.remove();
-  else grid.append(drawing("diagonals", "M0 0L9 9M9 0L0 9"));
+  if (kind !== "diagonal") drawn?.remove();
+  else if (!drawn) grid.append(drawing("diagonals", "M0 0L9 9M9 0L0 9", 9));
 }
 
 /** Draws a line through the cells of a chain, or removes the last one. */
@@ -86,14 +89,14 @@ export function drawChain(grid: HTMLElement, step: HintStep | undefined) {
     const [dx, dy] = [(x - fromX) * gap, (y - fromY) * gap];
     return `M${fromX + dx} ${fromY + dy}L${x - dx} ${y - dy}`;
   });
-  grid.append(drawing("chain", lines.join("")));
+  grid.append(drawing("chain", lines.join(""), grid.classList.contains("mini") ? 6 : 9));
 }
 
 /** Lines over a grid, in units of its cells. */
-function drawing(name: string, lines: string): SVGElement {
+function drawing(name: string, lines: string, size: number): SVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", name);
-  svg.setAttribute("viewBox", "0 0 9 9");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", lines);

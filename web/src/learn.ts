@@ -1,6 +1,6 @@
 import init from "../wasm/rsdoku_wasm.js";
 import { award } from "./awards";
-import { diagonalBoards, rulesBoards, techniqueBoards } from "./boards";
+import { kindBoards, rulesBoards, techniqueBoards } from "./boards";
 import { LESSONS } from "./curriculum";
 import { element } from "./dom";
 import { pick } from "./language";
@@ -26,8 +26,11 @@ export async function start() {
     return;
   }
   await init();
-  const build = lesson.id === "diagonal" ? diagonalBoards : rulesBoards;
-  const boards = lesson.example ? techniqueBoards(lesson.example, onDone) : build(onDone);
+  const boards = lesson.example
+    ? techniqueBoards(lesson.example, onDone)
+    : lesson.id === "mini" || lesson.id === "diagonal"
+      ? kindBoards(lesson.id, onDone)
+      : rulesBoards(onDone);
   document.querySelector(".boards")?.replaceChildren(...boards);
 }
 

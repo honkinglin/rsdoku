@@ -13,7 +13,7 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::app::{App, Panel};
 use crate::guide::{PAGES, page as guide_page};
-use crate::hint::{explain, name_digits, name_technique};
+use crate::hint::{explain, name_digits, name_technique, nudge};
 use crate::lang::Lang;
 use crate::stats::{Category, Stats};
 
@@ -217,15 +217,16 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
     let board = app.game.board();
     let conflicts: Vec<_> = board.conflicts().collect();
     let current = board.get(app.cursor);
-    let step = app.hint_step();
+    let marks = app.hint_marks();
+    let is_told = matches!(app.panel, Panel::Hint { told: true, .. });
 
     for pos in board.rules().cells() {
         let digit = board.get(pos);
         let mut background = Style::new();
-        if let Some(step) = step {
-            if step.cells.contains(&pos) {
+        if let Some((units, cells)) = marks {
+            if cells.contains(&pos) {
                 background = Style::new().bg(Color::Blue).fg(Color::White);
-            } else if step.units.iter().any(|unit| unit.contains(pos)) {
+            } else if units.iter().any(|unit| unit.contains(pos)) {
                 background = Style::new().bg(Color::DarkGray).fg(Color::White);
             }
         } else if pos == app.cursor {
@@ -248,11 +249,12 @@ fn draw_board(buffer: &mut Buffer, area: Rect, size: Size, app: &App) {
         }
 
         let Some(digit) = digit else {
-            let (kept, removed) = match step {
-                Some(_) => app.hint_candidates(pos),
-                None => (app.game.notes(pos), DigitSet::EMPTY),
+            let (kept, removed) = if is_told {
+                app.hint_candidates(pos)
+            } else {
+                (app.game.notes(pos), DigitSet::EMPTY)
             };
-            if size.spacing == Spacing::Compact && step.is_none() && kept.len() > 2 {
+            if size.spacing == Spacing::Compact && !is_told && kept.len() > 2 {
                 // Side by side, full cells would run together and hide the
                 // digits. The panel lists the notes at the cursor.
                 let dim = Style::new().add_modifier(Modifier::DIM);
@@ -373,7 +375,22 @@ fn panel_lines(app: &App, width: u16) -> Vec<Line<'static>> {
     let lang = app.lang;
     let mut lines: Vec<Line> = Vec::new();
     match &app.panel {
-        Panel::Hint { steps, index } => {
+        Panel::Hint {
+            steps,
+            index,
+            told: false,
+        } => {
+            let step = &steps[*index];
+            lines.push(name_technique(step.technique, lang).bold().into());
+            lines.push(Line::default());
+            let text = nudge(step, app.game.givens().rules(), lang);
+            lines.extend(wrapped(&text, width));
+            lines.push(Line::default());
+            let enter = lang.pick("回车", "Enter");
+            lines.push(key_line(enter, lang.pick("告诉我", "Show me")));
+            lines.push(key_line("Esc", lang.pick("自己想想", "Let me try")));
+        }
+        Panel::Hint { steps, index, .. } => {
             let step = &steps[*index];
             let mut title = Line::from(name_technique(step.technique, lang).bold());
             if steps.len() > 1 {
@@ -842,6 +859,12 @@ mod tests {
         app.on_key(KeyEvent::from(KeyCode::Char('?')));
         let buffer = render(&app, 80, 24);
         let screen = text(&buffer);
+        assert!(screen.contains("看看 2 在第2行和第4行"), "{screen}");
+        assert!(!screen.contains("排除"), "{screen}");
+        assert!(buffer.content.iter().all(|cell| cell.bg != Color::Blue));
+        app.on_key(KeyEvent::from(KeyCode::Char('?')));
+        let buffer = render(&app, 80, 24);
+        let screen = text(&buffer);
         assert!(screen.contains("X-Wing  第 1/2 步"), "{screen}");
         assert!(screen.contains("排除 1行9列 的 2"), "{screen}");
         let crossed_out = buffer
@@ -895,6 +918,10 @@ mod tests {
                 let mut app = App::new(game, Details::new_game(), lang);
                 app.on_key(KeyEvent::from(KeyCode::Char('?')));
                 let screen = text(&render(&app, 80, 24));
+                let try_it = lang.pick("Esc     自己想想", "Esc     Let me try");
+                assert!(screen.contains(try_it), "{screen}");
+                app.on_key(KeyEvent::from(KeyCode::Char('?')));
+                let screen = text(&render(&app, 80, 24));
                 for part in [
                     lang.pick(chinese, english),
                     lang.pick("Esc     收起", "Esc     Close"),
@@ -925,7 +952,9 @@ mod tests {
     #[test]
     fn nothing_is_left_in_chinese_in_english() {
         let is_chinese = |c| ('\u{3000}'..='\u{9fff}').contains(&c) || "，：（）“”".contains(c);
-        for keys in ["", "n1", "1n2", "g", "t", "?", "?\n", "1?", "1"] {
+        for keys in [
+            "", "n1", "1n2", "g", "t", "?", "??", "??\n", "1?", "1?z", "1",
+        ] {
             let mut app = app_in(Lang::English);
             app.cursor = Position::new(0, 0).unwrap();
             for key in keys.chars() {
@@ -945,6 +974,7 @@ mod tests {
     #[test]
     fn hints_are_explained_in_english() {
         let mut app = app_in(Lang::English);
+        app.on_key(KeyEvent::from(KeyCode::Char('?')));
         app.on_key(KeyEvent::from(KeyCode::Char('?')));
         let screen = text(&render(&app, 80, 24));
         assert!(screen.contains("X-wing  Step 1 of 2"), "{screen}");

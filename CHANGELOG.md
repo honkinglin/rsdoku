@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Hints come in two stages, in the browser and the terminal. The first names the
+  technique and says where to look, and leaves the rest to you. “Show me”, or
+  asking again, explains the step as before.
+- When a hint finds mistakes, one click goes back to before the first of them, or
+  `z` in the terminal. Redo brings the moves back. The library has
+  `Game::undo_mistakes` for it.
+- A pause button in the browser, or `P`, stops the clock and hides the board.
 - Mini Sudoku on a board of 6×6, with the digits 1 to 6. It only takes a few
   minutes and is a good first puzzle. It comes in all five levels, in the browser
   under “Modes” and in the terminal with `m` in the new game panel, with hints, a

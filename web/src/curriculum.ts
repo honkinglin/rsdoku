@@ -163,8 +163,8 @@ const START: Bilingual[] = [
     "After each digit, look again at its row, column and box. One often leads to the next.",
   ],
   [
-    "卡住了就点“提示”，它会讲出下一步的理由。有数字填错时，会先标红。",
-    "If you are stuck, use Hint. It explains the next step, or marks any wrong digits in red first.",
+    "卡住了就点“提示”，它先告诉你往哪儿看，想不出来，再点“告诉我”看讲解。有数字填错时，会先标红，还可以一键回到出错之前。",
+    "If you are stuck, use Hint. It first tells you where to look, and “Show me” explains the step. It marks any wrong digits in red first, and can take you back to before the mistake.",
   ],
 ];
 

@@ -225,6 +225,20 @@ impl Game {
         Some(pos)
     }
 
+    /// Undoes moves until no [mistakes](Self::mistakes) are left and returns how
+    /// many it took. They can be redone.
+    pub fn undo_mistakes(&mut self) -> usize {
+        let Some(solution) = solve(&self.givens) else {
+            return 0;
+        };
+        let is_wrong = |(pos, digit)| solution.get(pos) != Some(digit);
+        let mut count = 0;
+        while self.board.filled().any(is_wrong) && self.undo().is_some() {
+            count += 1;
+        }
+        count
+    }
+
     /// Reapplies the last undone move and returns the cell it was about, or
     /// `None` if there is nothing to redo.
     pub fn redo(&mut self) -> Option<Position> {

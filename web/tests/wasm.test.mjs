@@ -143,6 +143,18 @@ test("puzzles keep their rules wherever they go", () => {
   assert.equal(Game.generateWith(Classic, 5n, Difficulty.Hard).puzzle(), Game.generate(5n, Difficulty.Hard).puzzle());
 });
 
+test("mistakes can be undone at once", () => {
+  const game = Game.generate(4n, Difficulty.Easy);
+  const solution = game.solution();
+  const cells = [...game.digits()].flatMap((digit, cell) => (digit ? [] : [cell]));
+  game.place(cells[0], (solution[cells[0]] % 9) + 1);
+  game.place(cells[1], solution[cells[1]]);
+  assert.equal(game.undoMistakes(), 2);
+  assert.equal(game.undoMistakes(), 0);
+  assert.equal(game.digits()[cells[1]], 0);
+  assert.ok(game.canRedo() && !game.canUndo());
+});
+
 test("cells keep their numbers on a small board", () => {
   const game = Game.generateWith(Rules.Mini, 3n, Difficulty.Easy);
   const solution = [...game.solution()];

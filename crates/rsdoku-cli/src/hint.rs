@@ -27,6 +27,122 @@ pub fn name_technique(technique: Technique, lang: Lang) -> &'static str {
     lang.pick(chinese, english)
 }
 
+/// What to mark on the board before a step is explained: where to look, but not
+/// what is there.
+pub fn first_look(step: &Step) -> (&[Unit], &[Position]) {
+    let (units, cells) = match step.technique {
+        Technique::HiddenSingle
+        | Technique::LockedCandidates
+        | Technique::NakedPair
+        | Technique::NakedTriple
+        | Technique::HiddenPair
+        | Technique::HiddenTriple => (1, 0),
+        Technique::XWing | Technique::Skyscraper => (2, 0),
+        Technique::Swordfish => (3, 0),
+        Technique::NakedSingle
+        | Technique::XyWing
+        | Technique::XyzWing
+        | Technique::UniqueRectangle
+        | Technique::SimpleColoring
+        | Technique::XyChain => (0, 1),
+    };
+    (&step.units[..units], &step.cells[..cells])
+}
+
+/// Says where to look for a step, and leaves finding it to the player.
+pub fn nudge(step: &Step, rules: Rules, lang: Lang) -> String {
+    let [first, second, third] = array::from_fn(|index| {
+        let unit = step.units.get(index).copied();
+        unit.map_or(String::new(), |unit| name_unit(unit, lang))
+    });
+    let cell = name_cell(step.cells[0], lang);
+    let digit = step.digits.iter().next();
+    let digit = digit.map_or(String::new(), |digit| digit.to_string());
+    let text = match lang {
+        Lang::Chinese => match step.technique {
+            Technique::HiddenSingle => {
+                format!("{first}里，有个数字只剩一个位置。找找是哪个？")
+            }
+            Technique::NakedSingle => format!("{cell}只剩一个数字可以填。想想是哪个？"),
+            Technique::LockedCandidates => {
+                format!("看看 {digit} 在{first}里还能填哪儿。这几格有什么共同点？")
+            }
+            Technique::NakedPair => {
+                format!("{first}里，有两格都只能填同样的两个数字。找找看。")
+            }
+            Technique::NakedTriple => format!("{first}里，有三格正好被三个数字占满。找找看。"),
+            Technique::HiddenPair => {
+                format!("{first}里，有两个数字只能填在同样的两格。找找看。")
+            }
+            Technique::HiddenTriple => {
+                format!("{first}里，有三个数字只能填在同样的三格。找找看。")
+            }
+            Technique::XWing | Technique::Skyscraper => {
+                format!("看看 {digit} 在{first}和{second}里还能填哪儿。")
+            }
+            Technique::Swordfish => {
+                format!("看看 {digit} 在{first}、{second}和{third}里还能填哪儿。")
+            }
+            Technique::XyWing | Technique::XyzWing => {
+                format!("从{cell}开始，看看和它同行、同列或同宫的格子里，哪些只剩两个候选。")
+            }
+            Technique::UniqueRectangle => {
+                format!("从{cell}开始，找四个能连成长方形的格子，其中三格只剩同样的两个数字。")
+            }
+            Technique::SimpleColoring => {
+                format!("从{cell}开始，看看 {digit} 在哪些行、列、宫里只剩两个位置，把它们连起来。")
+            }
+            Technique::XyChain => {
+                format!("从{cell}开始，沿着只剩两个候选的格子，一格接一格连下去。")
+            }
+        },
+        Lang::English => match step.technique {
+            Technique::HiddenSingle => {
+                format!("In {first}, one digit has only one place left. Which one?")
+            }
+            Technique::NakedSingle => format!("Only one digit still fits in {cell}. Which one?"),
+            Technique::LockedCandidates => format!(
+                "See where {digit} can still go in {first}. What do those cells have in common?"
+            ),
+            Technique::NakedPair => format!(
+                "In {first}, two cells can only hold the same two digits. Can you find them?"
+            ),
+            Technique::NakedTriple => {
+                format!("In {first}, three cells use up three digits. Can you find them?")
+            }
+            Technique::HiddenPair => format!(
+                "In {first}, two digits can only go in the same two cells. Can you find them?"
+            ),
+            Technique::HiddenTriple => format!(
+                "In {first}, three digits can only go in the same three cells. Can you find them?"
+            ),
+            Technique::XWing | Technique::Skyscraper => {
+                format!("See where {digit} can still go in {first} and {second}.")
+            }
+            Technique::Swordfish => {
+                format!("See where {digit} can still go in {first}, {second} and {third}.")
+            }
+            Technique::XyWing | Technique::XyzWing => format!(
+                "Start from {cell}. Which cells that share a row, column or box with it have just two candidates?"
+            ),
+            Technique::UniqueRectangle => format!(
+                "Start from {cell}. Find four cells that form a rectangle, where three can only be the same two digits."
+            ),
+            Technique::SimpleColoring => format!(
+                "Start from {cell}. Find rows, columns and boxes where {digit} has just two places, and link them up."
+            ),
+            Technique::XyChain => {
+                format!("Start from {cell} and go from one cell with two candidates to the next.")
+            }
+        },
+    };
+    if rules == Rules::Diagonal {
+        name_diagonals(&text)
+    } else {
+        text
+    }
+}
+
 /// Explains a step. `is_first` is false if earlier steps ruled something out.
 pub fn explain(step: &Step, is_first: bool, rules: Rules, lang: Lang) -> String {
     let unit = |index: usize| {

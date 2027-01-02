@@ -148,6 +148,34 @@ fn mistakes_are_digits_that_differ_from_the_solution() {
 }
 
 #[test]
+fn undoing_mistakes_goes_back_to_before_the_first_one() {
+    let puzzle = Puzzle::generate(7, Difficulty::Easy);
+    let mut game = Game::new(*puzzle.givens());
+    let empty: Vec<_> = Position::all()
+        .filter(|&pos| puzzle.givens().get(pos).is_none())
+        .collect();
+    let answer = |index: usize| puzzle.solution().get(empty[index]).unwrap();
+    let wrong = |index: usize| digit(answer(index).get() % 9 + 1);
+
+    // A mistake that was put right does not count.
+    game.place(empty[0], wrong(0)).unwrap();
+    game.place(empty[0], answer(0)).unwrap();
+    let before = game.board().to_string();
+    assert_eq!(game.undo_mistakes(), 0);
+
+    game.place(empty[1], wrong(1)).unwrap();
+    game.place(empty[2], answer(2)).unwrap();
+    game.place(empty[3], wrong(3)).unwrap();
+    let after = game.board().to_string();
+    assert_eq!(game.undo_mistakes(), 3);
+    assert_eq!(game.board().to_string(), before);
+    for _ in 0..3 {
+        game.redo().unwrap();
+    }
+    assert_eq!(game.board().to_string(), after);
+}
+
+#[test]
 fn filling_in_the_solution_wins() {
     let puzzle = Puzzle::generate(7, Difficulty::Hard);
     let mut game = Game::new(*puzzle.givens());

@@ -16,7 +16,8 @@ hints that explain their reasoning.
   <img src="docs/learn.en.png" width="97%" alt="A lesson with an example and a question to answer">
 </p>
 
-- **Hints that teach.** Each one names the technique, explains it step by step
+- **Hints that teach.** Each one first names the technique and says where to look,
+  so that you can find it yourself. If you ask for more, it explains it step by step
   and marks it on the board.
 - **Lessons for beginners.** They cover the rules and each technique. In the
   browser, each technique has a worked example and practice that never runs out.
@@ -30,6 +31,8 @@ hints that explain their reasoning.
   browser and the terminal, and any puzzle can be shared as a link.
 - **Calendar.** In the browser, see which daily puzzles you solved and catch up on
   earlier days.
+- **No need to start over.** A hint points out wrong digits and can take you back
+  to before the first one.
 - **Times and statistics.** See your best times without hints, and how many daily
   puzzles you solved in a row. The browser and the terminal each keep their own.
 - **Dark mode** in the browser, following your system or your choice.
@@ -87,6 +90,7 @@ The keys are listed beside the board:
 | `f` | Note all candidates |
 | `u` / `r` | Undo / redo |
 | `?` | Hint |
+| `z` | Go back to before a mistake, once a hint has marked it |
 | `t` | Rules and techniques |
 | `g` | New game (then `m` for 6×6 or `x` for diagonal Sudoku) or daily puzzle |
 | `b` | Best times and streak |

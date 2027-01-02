@@ -54,6 +54,106 @@ function splitDigits(step: HintStep): [pair: number, shared: string] {
   return [step.digits & ~removed, digitsIn(removed).join("")];
 }
 
+/** What to mark on the board before a step is explained: where to look, but not
+    what is there. */
+export function firstLook({ technique, units, cells }: HintStep): { units: number[]; cells: number[] } {
+  switch (technique) {
+    case Technique.HiddenSingle:
+    case Technique.LockedCandidates:
+    case Technique.NakedPair:
+    case Technique.NakedTriple:
+    case Technique.HiddenPair:
+    case Technique.HiddenTriple:
+      return { units: [...units.slice(0, 1)], cells: [] };
+    case Technique.XWing:
+    case Technique.Skyscraper:
+      return { units: [...units.slice(0, 2)], cells: [] };
+    case Technique.Swordfish:
+      return { units: [...units.slice(0, 3)], cells: [] };
+    default:
+      return { units: [], cells: [...cells.slice(0, 1)] };
+  }
+}
+
+/** Says where to look for a step, and leaves finding it to the player. */
+export function nudge(step: HintStep, kind: Kind): string {
+  const [first, second, third] = Array.from(step.units, nameUnit);
+  const cell = nameCell(step.cells[0] ?? 0);
+  const digit = digitsIn(step.digits)[0];
+  const text = ((): string => {
+    switch (step.technique) {
+      case Technique.HiddenSingle:
+        return pick(
+          `${first}里，有个数字只剩一个位置。找找是哪个？`,
+          `In ${first}, one digit has only one place left. Which one?`,
+        );
+      case Technique.NakedSingle:
+        return pick(
+          `${cell}只剩一个数字可以填。想想是哪个？`,
+          `Only one digit still fits in ${cell}. Which one?`,
+        );
+      case Technique.LockedCandidates:
+        return pick(
+          `看看 ${digit} 在${first}里还能填哪儿。这几格有什么共同点？`,
+          `See where ${digit} can still go in ${first}. What do those cells have in common?`,
+        );
+      case Technique.NakedPair:
+        return pick(
+          `${first}里，有两格都只能填同样的两个数字。找找看。`,
+          `In ${first}, two cells can only hold the same two digits. Can you find them?`,
+        );
+      case Technique.NakedTriple:
+        return pick(
+          `${first}里，有三格正好被三个数字占满。找找看。`,
+          `In ${first}, three cells use up three digits. Can you find them?`,
+        );
+      case Technique.HiddenPair:
+        return pick(
+          `${first}里，有两个数字只能填在同样的两格。找找看。`,
+          `In ${first}, two digits can only go in the same two cells. Can you find them?`,
+        );
+      case Technique.HiddenTriple:
+        return pick(
+          `${first}里，有三个数字只能填在同样的三格。找找看。`,
+          `In ${first}, three digits can only go in the same three cells. Can you find them?`,
+        );
+      case Technique.XWing:
+      case Technique.Skyscraper:
+        return pick(
+          `看看 ${digit} 在${first}和${second}里还能填哪儿。`,
+          `See where ${digit} can still go in ${first} and ${second}.`,
+        );
+      case Technique.Swordfish:
+        return pick(
+          `看看 ${digit} 在${first}、${second}和${third}里还能填哪儿。`,
+          `See where ${digit} can still go in ${first}, ${second} and ${third}.`,
+        );
+      case Technique.XyWing:
+      case Technique.XyzWing:
+        return pick(
+          `从${cell}开始，看看和它同行、同列或同宫的格子里，哪些只剩两个候选。`,
+          `Start from ${cell}. Which cells that share a row, column or box with it have just two candidates?`,
+        );
+      case Technique.UniqueRectangle:
+        return pick(
+          `从${cell}开始，找四个能连成长方形的格子，其中三格只剩同样的两个数字。`,
+          `Start from ${cell}. Find four cells that form a rectangle, where three can only be the same two digits.`,
+        );
+      case Technique.SimpleColoring:
+        return pick(
+          `从${cell}开始，看看 ${digit} 在哪些行、列、宫里只剩两个位置，把它们连起来。`,
+          `Start from ${cell}. Find rows, columns and boxes where ${digit} has just two places, and link them up.`,
+        );
+      case Technique.XyChain:
+        return pick(
+          `从${cell}开始，沿着只剩两个候选的格子，一格接一格连下去。`,
+          `Start from ${cell} and go from one cell with two candidates to the next.`,
+        );
+    }
+  })();
+  return nameUnits(text, kind);
+}
+
 /** Explains a step. `isFirst` is false if earlier steps ruled something out. */
 export function explain(step: HintStep, isFirst: boolean, kind: Kind): string {
   const text = pick(explainInChinese, explainInEnglish)(step, isFirst);

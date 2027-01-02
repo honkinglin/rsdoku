@@ -322,6 +322,13 @@ impl Game {
         self.0.undo().map(Position::index)
     }
 
+    /// Goes back to before the first mistake and returns the number of moves
+    /// undone.
+    #[wasm_bindgen(js_name = undoMistakes)]
+    pub fn undo_mistakes(&mut self) -> usize {
+        self.0.undo_mistakes()
+    }
+
     /// Returns the cell that changed, if any.
     pub fn redo(&mut self) -> Option<usize> {
         self.0.redo().map(Position::index)

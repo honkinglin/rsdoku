@@ -17,7 +17,7 @@ import {
   setDigit,
   setKind,
 } from "./grid";
-import { digitsIn, explain, nameCell, nameTechnique, unitContains, unitsAt } from "./hint";
+import { digitsIn, explain, firstLook, nameCell, nameTechnique, nudge, unitContains, unitsAt } from "./hint";
 import { pick } from "./language";
 import { NAMES, SKILLS, type SkillName, lessonFor, slug } from "./lesson-names";
 import { kindOf, newGame } from "./kinds";
@@ -61,6 +61,8 @@ const keypad = element("keypad");
 const palette = element("palette");
 const status = element("status");
 const clock = element("clock");
+const pauseButton = element<HTMLButtonElement>("pause");
+const pauseDialog = element<HTMLDialogElement>("pause-dialog");
 const notesButton = element<HTMLButtonElement>("notes");
 const colorButton = element<HTMLButtonElement>("color");
 const fillButton = element<HTMLButtonElement>("fill-notes");
@@ -89,7 +91,9 @@ let selected = CENTER;
 /** What the keys fill in. */
 let mode: "digits" | "notes" | "colors" = "digits";
 /** The steps being explained and which one is showing. */
-let hint: { steps: HintStep[]; index: number } | null = null;
+/** The hint on display. At first it only says where to look, until the player
+    asks to be told. */
+let hint: { steps: HintStep[]; index: number; isTold: boolean } | null = null;
 /** The digits on display. */
 let shown: ArrayLike<number> = [];
 /** Wrong digits to point out, when a hint was asked for or always. */
@@ -398,6 +402,7 @@ function open(next: Session, message = "") {
     storeTime(session);
     session.game.free();
   }
+  pauseDialog.close();
   session = next;
   difficulty = next.game.difficulty();
   selected = CENTER;
@@ -695,6 +700,8 @@ function resume() {
 function showHint() {
   const { game } = session;
   if (game.isSolved()) return;
+  // Asking once more means wanting to know more.
+  if (hint && !hint.isTold) return advanceHint();
   session.hinted = true;
   store(session);
   hint = null;
@@ -706,10 +713,11 @@ function showHint() {
         ? "The red digit is wrong. Fix it first."
         : `The ${mistakes.size} red digits are wrong. Fix them first.`,
     );
+    status.append(" ", rewindButton());
   } else {
     const steps = game.hint();
     if (steps.length > 0) {
-      hint = { steps, index: 0 };
+      hint = { steps, index: 0, isTold: false };
       status.textContent = "";
     } else {
       status.textContent = pick(
@@ -719,13 +727,41 @@ function showHint() {
     }
   }
   render();
-  if (hint) hintNext.focus({ preventScroll: true });
+  // Just enough for the buttons to show on a small phone.
+  document.getElementById("rewind")?.scrollIntoView({ block: "nearest" });
+  if (!hint) return;
+  hintNext.focus({ preventScroll: true });
+  hintNext.scrollIntoView({ block: "nearest" });
 }
 
-/** Shows the next step of the hint, or fills in the digit after the last. */
+/** Goes back to before the first mistake. It goes away with the message that it
+    is in. */
+function rewindButton(): HTMLElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "rewind";
+  button.textContent = pick("回到出错之前", "Undo to before the mistake");
+  button.addEventListener("click", () => {
+    const count = session.game.undoMistakes();
+    gameChanged();
+    if (!isStored) return;
+    status.textContent = pick(
+      `撤销了 ${count} 步，回到出错之前。点“重做”可以找回。`,
+      count === 1 ? "Undid 1 move. Redo brings it back." : `Undid ${count} moves. Redo brings them back.`,
+    );
+  });
+  return button;
+}
+
+/** Explains the hint, shows its next step, or fills in the digit after the last. */
 function advanceHint() {
   if (!hint) return;
   const step = hint.steps[hint.index];
+  if (!hint.isTold) {
+    hint.isTold = true;
+    render();
+    return;
+  }
   if (hint.index < hint.steps.length - 1) {
     hint.index += 1;
     render();
@@ -757,7 +793,16 @@ function tick() {
 function renderClock() {
   const { seconds } = session;
   clock.hidden = !settings.clock;
+  pauseButton.hidden = clock.hidden || seconds === undefined || session.game.isSolved();
   clock.textContent = seconds === undefined ? "" : formatTime(seconds);
+}
+
+/** Hides the board. The clock stands still while any dialog is open. */
+function pause() {
+  if (pauseButton.hidden) return;
+  element("pause-time").textContent = clock.textContent;
+  storeTime(session);
+  pauseDialog.showModal();
 }
 
 function describeWin(news: string): string {
@@ -789,6 +834,8 @@ function render() {
   const notes = game.notes();
   const conflicts = new Set(game.conflicts());
   const step = hint?.steps[hint.index];
+  const told = hint?.isTold ? step : undefined;
+  const look = step && (told ?? firstLook(step));
   const solved = game.isSolved();
   const rules = kind();
   const size = sizeOf(rules);
@@ -805,7 +852,7 @@ function render() {
   }[rules];
   board.setAttribute("aria-label", label);
   setKind(board, rules);
-  drawChain(board, step);
+  drawChain(board, told);
   cells.forEach((cell, index) => {
     const digit = digits[index] ?? 0;
     const marks = digitsIn(notes[index] ?? 0);
@@ -817,9 +864,9 @@ function render() {
     cell.classList.toggle("same", !step && !solved && digit !== 0 && digit === current);
     cell.classList.toggle("peer", !step && !solved && chosenDigit === null && near.some((unit) => unitContains(unit, index, rules)));
     cell.classList.toggle("conflict", wrong);
-    cell.classList.toggle("unit", !!step && step.units.some((unit) => unitContains(unit, index, rules)));
-    cell.classList.toggle("pattern", !!step && step.cells.includes(index));
-    cell.classList.toggle("alternate", !!step && isAlternate(step, index));
+    cell.classList.toggle("unit", !!look && look.units.some((unit) => unitContains(unit, index, rules)));
+    cell.classList.toggle("pattern", !!look && look.cells.includes(index));
+    cell.classList.toggle("alternate", !!told && isAlternate(told, index));
     // What is wrong and what a hint is about matter more.
     const color = step || wrong ? 0 : (session.colors?.[index] ?? 0);
     if (color) cell.dataset.color = String(color);
@@ -829,7 +876,7 @@ function render() {
     cell.setAttribute("aria-label", describe(index, digit, marks, given, wrong, color));
 
     if (digit !== 0) setDigit(cell, digit);
-    else if (step) cell.replaceChildren(...hintNotes(step, index));
+    else if (told) cell.replaceChildren(...hintNotes(told, index));
     else cell.replaceChildren(...marks.map((mark) => noteElement(mark)));
   });
 
@@ -932,14 +979,16 @@ function renderHintPanel() {
   document.body.classList.toggle("hinting", !!step);
   if (!hint || !step) return;
 
-  const { steps, index } = hint;
+  const { steps, index, isTold } = hint;
   const isLast = index === steps.length - 1;
   element("hint-name").textContent = nameTechnique(step.technique);
   element<HTMLAnchorElement>("hint-learn").href = lessonUrl(lessonFor(step.technique));
   element("hint-count").textContent =
-    steps.length > 1 ? pick(`第 ${index + 1}/${steps.length} 步`, `Step ${index + 1} of ${steps.length}`) : "";
-  element("hint-text").textContent = explain(step, index === 0, kind());
-  hintNext.textContent = isLast ? pick("填上 ", "Fill in ") + digitsIn(step.digits).join("") : pick("下一步", "Next step");
+    isTold && steps.length > 1 ? pick(`第 ${index + 1}/${steps.length} 步`, `Step ${index + 1} of ${steps.length}`) : "";
+  element("hint-text").textContent = isTold ? explain(step, index === 0, kind()) : nudge(step, kind());
+  element("hint-close").textContent = isTold ? pick("收起", "Close") : pick("自己想想", "Let me try");
+  if (!isTold) hintNext.textContent = pick("告诉我", "Show me");
+  else hintNext.textContent = isLast ? pick("填上 ", "Fill in ") + digitsIn(step.digits).join("") : pick("下一步", "Next step");
 }
 
 function describe(
@@ -985,6 +1034,8 @@ function onKeyDown(event: KeyboardEvent) {
     fillNotes();
   } else if (key === "h") {
     showHint();
+  } else if (key === "p") {
+    pause();
   } else if (key === "escape" && hint) {
     closeHint();
   } else {
@@ -1062,6 +1113,8 @@ export function applyLanguage() {
   levels.setAttribute("aria-label", pick("难度", "Difficulty"));
   element("settings").setAttribute("aria-label", pick("游戏设置", "Game settings"));
   element("settings").title = pick("游戏设置", "Game settings");
+  pauseButton.setAttribute("aria-label", pick("暂停", "Pause"));
+  pauseButton.title = pick("暂停", "Pause");
   localizeLinks();
   if (session) gameChanged();
 }
@@ -1080,6 +1133,13 @@ export async function start() {
   element("hint-close").addEventListener("click", closeHint);
   undoButton.addEventListener("click", () => travel("undo"));
   redoButton.addEventListener("click", () => travel("redo"));
+  pauseButton.addEventListener("click", pause);
+  pauseDialog.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() !== "p") return;
+    pauseDialog.close();
+    // Or the same key would pause again.
+    event.stopPropagation();
+  });
   element("share").addEventListener("click", sharePuzzle);
   element("erase").addEventListener("click", erase);
   element("new").addEventListener("click", () =>

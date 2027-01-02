@@ -4,10 +4,11 @@ use std::time::Duration;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use rsdoku_core::{
-    Difficulty, Digit, DigitSet, Game, MoveError, Position, Rules, Step, next_placement,
+    Difficulty, Digit, DigitSet, Game, MoveError, Position, Rules, Step, Unit, next_placement,
 };
 
 use crate::guide::PAGES;
+use crate::hint::first_look;
 use crate::lang::Lang;
 use crate::save::Details;
 use crate::stats::Stats;
@@ -46,6 +47,8 @@ pub enum Panel {
     Hint {
         steps: Vec<Step>,
         index: usize,
+        /// Whether to explain the step, and not only say where to look.
+        told: bool,
     },
 }
 
@@ -146,6 +149,7 @@ impl App {
             KeyCode::Char('u') => return self.travel(Game::undo),
             KeyCode::Char('r') => return self.travel(Game::redo),
             KeyCode::Char('?') => return self.show_hint(),
+            KeyCode::Char('z') if !self.mistakes.is_empty() => return self.undo_mistakes(),
             KeyCode::Char('t') => self.panel = Panel::Guide(0),
             KeyCode::Char('g') => self.panel = Panel::NewGame(self.game.givens().rules()),
             KeyCode::Char('b') => return Action::Stats,
@@ -278,14 +282,21 @@ impl App {
         if !self.mistakes.is_empty() {
             let count = self.mistakes.len();
             self.message = match (self.lang, count) {
-                (Lang::Chinese, _) => format!("有 {count} 个数字填错了，先改正括号里的"),
-                (Lang::English, 1) => "The digit in brackets is wrong. Fix it first.".to_owned(),
+                (Lang::Chinese, _) => format!("有 {count} 个数字填错了，先改正括号里的，或按 z 回到出错之前"),
+                (Lang::English, 1) => {
+                    "The digit in brackets is wrong. Fix it first, or press z to go back to before it."
+                        .to_owned()
+                },
                 (Lang::English, _) => {
-                    format!("The {count} digits in brackets are wrong. Fix them first.")
+                    format!("The {count} digits in brackets are wrong. Fix them first, or press z to go back to before the first one.")
                 }
             };
         } else if let Some(steps) = next_placement(self.game.givens(), self.game.board()) {
-            self.panel = Panel::Hint { steps, index: 0 };
+            self.panel = Panel::Hint {
+                steps,
+                index: 0,
+                told: false,
+            };
         } else {
             let message = self.lang.pick(
                 "这道题的下一步太难，提示讲不了",
@@ -296,11 +307,25 @@ impl App {
         Action::Save
     }
 
-    /// Shows the next step, or fills in the digit after the last.
+    fn undo_mistakes(&mut self) -> Action {
+        let count = self.game.undo_mistakes();
+        self.message = match (self.lang, count) {
+            (Lang::Chinese, _) => format!("撤销了 {count} 步，回到出错之前。按 r 可以找回"),
+            (Lang::English, 1) => "Undid 1 move. Press r to get it back.".to_owned(),
+            (Lang::English, _) => format!("Undid {count} moves. Press r to get them back."),
+        };
+        self.finish_move(Ok(()))
+    }
+
+    /// Explains the step, shows the next one, or fills in the digit after the last.
     fn advance_hint(&mut self) -> Action {
-        let Panel::Hint { steps, index } = &mut self.panel else {
+        let Panel::Hint { steps, index, told } = &mut self.panel else {
             return Action::None;
         };
+        if !*told {
+            *told = true;
+            return Action::None;
+        }
         if *index + 1 < steps.len() {
             *index += 1;
             return Action::None;
@@ -318,15 +343,31 @@ impl App {
     /// The hint step on display.
     pub fn hint_step(&self) -> Option<&Step> {
         match &self.panel {
-            Panel::Hint { steps, index } => steps.get(*index),
+            Panel::Hint { steps, index, .. } => steps.get(*index),
             _ => None,
         }
+    }
+
+    /// The units and cells to mark for the hint step on display.
+    pub fn hint_marks(&self) -> Option<(&[Unit], &[Position])> {
+        let step = self.hint_step()?;
+        let is_told = matches!(self.panel, Panel::Hint { told: true, .. });
+        Some(if is_told {
+            (&step.units, &step.cells)
+        } else {
+            first_look(step)
+        })
     }
 
     /// The candidates at `pos` that the hint step on display is about: those
     /// of its pattern, and those it rules out.
     pub fn hint_candidates(&self, pos: Position) -> (DigitSet, DigitSet) {
-        let Panel::Hint { steps, index } = &self.panel else {
+        let Panel::Hint {
+            steps,
+            index,
+            told: true,
+        } = &self.panel
+        else {
             return (DigitSet::EMPTY, DigitSet::EMPTY);
         };
         let step = &steps[*index];
@@ -471,6 +512,29 @@ mod tests {
         assert_eq!(app.mistakes, [cell]);
         type_keys(&mut app, "x");
         assert!(app.mistakes.is_empty());
+
+        // Or go back to before them.
+        app.cursor = cell;
+        type_keys(&mut app, "u?");
+        assert_eq!(app.mistakes, [cell]);
+        type_keys(&mut app, "z");
+        assert!(app.mistakes.is_empty() && app.game.mistakes().is_empty());
+        assert!(app.message.contains("撤销了"), "{}", app.message);
+    }
+
+    #[test]
+    fn a_hint_first_only_says_where_to_look() {
+        let mut app = app(Difficulty::Easy);
+        let before = app.game.save();
+        press(&mut app, KeyCode::Char('?'));
+        // A hidden single: its box, row or column, but not its cell.
+        let (units, cells) = app.hint_marks().unwrap();
+        assert_eq!((units.len(), cells.len()), (1, 0));
+        press(&mut app, KeyCode::Char('?'));
+        assert_eq!(app.hint_marks().unwrap().1.len(), 1);
+        assert_eq!(app.game.save(), before);
+        assert_eq!(press(&mut app, KeyCode::Char('?')), Action::Save);
+        assert_ne!(app.game.save(), before);
     }
 
     #[test]

@@ -82,6 +82,7 @@
         <div class="controls">
           <div class="info">
             <p id="clock" role="timer"></p>
+            <button id="pause" type="button" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
             <p id="left"></p>
             <button id="settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button>
           </div>
@@ -99,7 +100,7 @@
             <h2><span id="hint-name"></span> <span id="hint-count"></span></h2>
             <p id="hint-text" aria-live="polite"></p>
             <div class="hint-actions">
-              <button id="hint-close" type="button"><span lang="zh">收起</span><span lang="en">Close</span></button>
+              <button id="hint-close" type="button"></button>
               <button id="hint-next" type="button" class="primary"></button>
             </div>
             <a id="hint-learn"><span lang="zh">学学这个技巧</span><span lang="en">Learn this technique</span></a>
@@ -118,7 +119,7 @@
             <b><span lang="zh">第一次玩数独？</span><span lang="en">New to Sudoku?</span></b>
             <span lang="zh">从规则开始，一步步学会，每课都有练习。</span><span lang="en">Start with the rules and learn step by step, with practice in every lesson.</span>
           </a>
-          <p class="keys"><span lang="zh">键盘：方向键移动，1–9 填数，退格擦除，N 笔记，C 涂色，F 填入候选，H 提示，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, 1–9 fill in, Backspace erases, N notes, C colors, F fills notes, H hint, Ctrl/⌘+Z undoes</span></p>
+          <p class="keys"><span lang="zh">键盘：方向键移动，数字键填数，退格擦除，N 笔记，C 涂色，F 填入候选，H 提示，P 暂停，Ctrl/⌘+Z 撤销</span><span lang="en">Keyboard: arrows move, digits fill in, Backspace erases, N notes, C colors, F fills notes, H hint, P pauses, Ctrl/⌘+Z undoes</span></p>
         </div>
       </div>
       <!-- /play -->
@@ -289,6 +290,14 @@
           <input type="checkbox" name="clock" />
         </label>
         <button class="primary"><span lang="zh">完成</span><span lang="en">Done</span></button>
+      </form>
+    </dialog>
+
+    <dialog id="pause-dialog" aria-labelledby="pause-title">
+      <form method="dialog">
+        <h2 id="pause-title"><span lang="zh">已暂停</span><span lang="en">Paused</span></h2>
+        <p id="pause-time"></p>
+        <button class="primary"><span lang="zh">继续</span><span lang="en">Go on</span></button>
       </form>
     </dialog>
 

@@ -34,7 +34,7 @@ test("records from two devices are combined once, in order", () => {
   assert.equal(kept.length, MOST_RECORDS);
   assert.equal(kept.at(-1).at, MOST_RECORDS + 4);
   // A backup may take a megabyte.
-  const longest = many.map(({ at }) => ({ at: 4e12 + at, category: "daily", seconds: 99999, hinted: true, best: true, date: "2028-03-01", skill: "UniqueRectangle" }));
+  const longest = many.map(({ at }) => ({ at: 4e12 + at, category: "daily", seconds: 99999, hinted: true, best: true, date: "2028-03-01", skill: "UniqueRectangle", used: 32767, told: 32767 }));
   assert.ok(JSON.stringify(mergeRecords(longest, [])).length < 700_000);
 });
 

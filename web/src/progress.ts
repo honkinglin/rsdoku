@@ -4,8 +4,10 @@ import { badgeImage } from "./badge";
 import { dayOf, nameDate, today } from "./daily";
 import { element } from "./dom";
 import { pick } from "./language";
+import { NAMES, slug } from "./lesson-names";
 import { LEVEL_ORDER, categoryOf, nameLevel } from "./levels";
-import { siteUrl } from "./links";
+import { lessonUrl, siteUrl } from "./links";
+import { ENOUGH, type Mastery, masteries, nextToLearn } from "./mastery";
 import { COMPARED, type GameRecord, compareTimes } from "./records";
 import { type Category, currentStreak, formatTime } from "./stats";
 import { learnedLessons, readEarned, readRecords, readStats } from "./storage";
@@ -31,6 +33,7 @@ export function openProgress() {
   award("");
   showOverview();
   showLevels();
+  showSkills();
   showAchievements();
   dialog.showModal();
   openTab("overview");
@@ -220,6 +223,56 @@ function text(content: string, x: number, y: number, anchor: string): SVGElement
   const element = node("text", { x, y, "text-anchor": anchor });
   element.textContent = content;
   return element;
+}
+
+function describeMastery({ state, recent }: Mastery): string {
+  const count = recent.length;
+  switch (state) {
+    case "unseen":
+      return pick("还没用过", "Not used yet");
+    case "told": {
+      const told = recent.filter((alone) => !alone).length;
+      return count === 1
+        ? pick("上次看了讲解", "Explained last time")
+        : pick(`最近 ${count} 局有 ${told} 局看了讲解`, `Explained in ${told} of the last ${count}`);
+    }
+    case "learning":
+      return pick(`自己做到 ${count}/${ENOUGH} 局`, `Alone in ${count} of ${ENOUGH}`);
+    case "known":
+      return pick("学会了", "You know it");
+  }
+}
+
+/** Shows which techniques the player can use alone, and what to learn next. */
+function showSkills() {
+  const all = masteries(readRecords());
+  const next = nextToLearn(all);
+  const link = element<HTMLAnchorElement>("skill-next");
+  link.hidden = !next;
+  if (next) {
+    const [chinese, english] = NAMES[next.skill];
+    const isNew = next.state === "unseen";
+    link.href = lessonUrl(slug(next.skill));
+    element("skill-next-title").textContent = isNew
+      ? pick(`接着学：${chinese}`, `Learn next: ${english}`)
+      : pick(`该练练：${chinese}`, `Worth practicing: ${english}`);
+    element("skill-next-text").textContent = isNew
+      ? pick("看看课程，再做几道练习。", "See the lesson and try a few exercises.")
+      : pick("最近看过它的讲解。复习一下，再做几道练习。", "You had it explained lately. Go over it and try a few exercises.");
+  }
+  element("skill-states").replaceChildren(
+    ...all.map((mastery) => {
+      const item = document.createElement("li");
+      item.className = mastery.state;
+      const link = document.createElement("a");
+      link.href = lessonUrl(slug(mastery.skill));
+      link.textContent = pick(...NAMES[mastery.skill]);
+      const words = document.createElement("span");
+      words.textContent = describeMastery(mastery);
+      item.append(link, words);
+      return item;
+    }),
+  );
 }
 
 function showAchievements() {

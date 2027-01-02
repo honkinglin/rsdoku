@@ -1689,7 +1689,7 @@ dialog h2 {
   font-weight: 700;
 }
 
-@media (max-width: 374px) {
+@media (max-width: 430px) {
   #stats-tabs {
     gap: 0;
   }
@@ -1698,6 +1698,50 @@ dialog h2 {
     padding: 0 5px;
     font-size: 14px;
   }
+}
+
+@media (max-width: 374px) {
+  :root:lang(en) #stats-tabs {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+#stats-skills {
+  display: grid;
+  gap: 12px;
+}
+
+#stats-skills .invite {
+  background: var(--page);
+}
+
+#skill-states {
+  padding: 0;
+  list-style: none;
+}
+
+#skill-states li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+#skill-states span {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+#skill-states .known span {
+  color: var(--right);
+  font-weight: 700;
+}
+
+#skill-states .told span {
+  color: var(--text);
 }
 
 /* Always at hand, as the lists can be long. */

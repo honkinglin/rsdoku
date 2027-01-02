@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The website keeps track of the techniques you can use alone. The statistics
+  list them under “Skills”, along with what to learn or practice next. Three
+  puzzles in a row without an explanation count as knowing one. It is part of
+  backups and of syncing.
 - Hints come in two stages, in the browser and the terminal. The first names the
   technique and says where to look, and leaves the rest to you. “Show me”, or
   asking again, explains the step as before.

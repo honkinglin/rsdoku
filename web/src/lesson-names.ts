@@ -23,6 +23,8 @@ export const NAMES: Record<keyof typeof Technique, Bilingual> = {
 
 const NAMES_IN_ORDER = Object.keys(NAMES) as (keyof typeof Technique)[];
 
+export const TECHNIQUE_COUNT = NAMES_IN_ORDER.length;
+
 /** The name of a lesson in its address, such as "x-wing". */
 export function slug(name: string): string {
   return name.replace(/(?<!^)[A-Z]/g, "-$&").toLowerCase();
@@ -36,3 +38,10 @@ export function lessonFor(technique: Technique): string {
 /** The techniques with a lesson, which can be practiced in a whole game. */
 export type SkillName = Exclude<keyof typeof Technique, "NakedTriple" | "HiddenTriple">;
 export const SKILLS = NAMES_IN_ORDER.filter((name): name is SkillName => !name.endsWith("Triple"));
+
+/** The numbers of the techniques that the lesson on a skill covers. */
+export function techniquesOf(skill: SkillName): Technique[] {
+  return NAMES_IN_ORDER.map((_, technique) => technique as Technique).filter(
+    (technique) => lessonFor(technique) === slug(skill),
+  );
+}

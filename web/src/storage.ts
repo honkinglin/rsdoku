@@ -5,6 +5,7 @@ import { kindOf } from "./kinds";
 import type { Kind } from "./puzzle-text";
 import { type Earned, parseEarned } from "./achievements";
 import { type GameRecord, mergeRecords, parseRecords } from "./records";
+import { type TechniqueSet, isTechniqueSet } from "./mastery";
 import { type Stats, parseStats } from "./stats";
 
 /** Games that are kept apart, so that none replaces another: today's puzzle, one
@@ -23,6 +24,8 @@ export interface Session {
   colors?: number[];
   /** Whether a hint was used. */
   hinted?: boolean;
+  /** The techniques that hints explained. */
+  told?: TechniqueSet;
   /** Whether solving it has been added to the statistics. */
   counted?: boolean;
   /** When it was last played, in milliseconds since 1970. */
@@ -70,8 +73,8 @@ export function storeAsIs(session: Session) {
 const colorText = ({ colors }: Session) => (colors?.some(Boolean) ? colors.join("") : undefined);
 
 function write(session: Session): string {
-  const { game, date, seconds, hinted, counted, at } = session;
-  return JSON.stringify({ game: game.save(), date, seconds, colors: colorText(session), hinted, counted, at });
+  const { game, date, seconds, hinted, told, counted, at } = session;
+  return JSON.stringify({ game: game.save(), date, seconds, colors: colorText(session), hinted, told, counted, at });
 }
 
 /** Updates the time of a game that is already stored, unless it was played on
@@ -116,7 +119,7 @@ export const kindIn = (slot: Slot): Kind => (slot === "diagonal" || slot === "mi
 export function readSession(slot: Slot, text: unknown): Session | "none" | "unreadable" {
   if (typeof text !== "string") return "none";
   try {
-    const { game: savedGame, date, seconds, colors, hinted, counted, at } = JSON.parse(text);
+    const { game: savedGame, date, seconds, colors, hinted, told, counted, at } = JSON.parse(text);
     const isDaily = slot === "daily" || slot === "past";
     if (isDaily && !isDate(date)) return "unreadable";
     const game = Game.load(savedGame);
@@ -129,6 +132,7 @@ export function readSession(slot: Slot, text: unknown): Session | "none" | "unre
       seconds: Number.isFinite(seconds) && seconds >= 0 ? seconds : untouched ? 0 : undefined,
       colors: /^[0-6]{81}$/.test(colors) ? Array.from(colors, Number) : undefined,
       hinted: hinted === true,
+      told: isTechniqueSet(told) ? told : undefined,
       counted: counted === true,
       at: Number.isSafeInteger(at) && at >= 0 ? at : undefined,
     };

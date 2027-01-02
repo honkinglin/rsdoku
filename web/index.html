@@ -154,6 +154,7 @@
         <div id="stats-tabs" role="group" aria-labelledby="stats-title">
           <button type="button" value="overview"><span lang="zh">总览</span><span lang="en">Overview</span></button>
           <button type="button" value="trend"><span lang="zh">趋势</span><span lang="en">Times</span></button>
+          <button type="button" value="skills"><span lang="zh">技巧</span><span lang="en">Skills</span></button>
           <button type="button" value="achievements"><span lang="zh">成就</span><span lang="en">Achievements</span></button>
         </div>
         <section id="stats-overview">
@@ -204,6 +205,11 @@
             </div>
             <table><tbody id="trend-games"></tbody></table>
           </div>
+        </section>
+        <section id="stats-skills" hidden>
+          <a id="skill-next" class="invite"><b id="skill-next-title"></b><span id="skill-next-text"></span></a>
+          <p class="small"><span lang="zh">每完成一局，就记下用到的技巧。连着 3 局没看讲解，就算学会了。</span><span lang="en">Each puzzle you solve adds the techniques it takes. Three in a row without an explanation, and you know one.</span></p>
+          <ul id="skill-states"></ul>
         </section>
         <section id="stats-achievements" hidden>
           <p id="achievement-count" class="small"></p>

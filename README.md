@@ -53,6 +53,8 @@ hints that explain their reasoning.
   puzzle that takes it. After a win, see which techniques were needed and have
   the hardest step explained.
 - **Colors.** Mark cells in six colors while you work out longer chains.
+- **Know what to practice.** The browser version keeps track of the techniques you
+  can use alone and those you had explained, and suggests the next lesson.
 - **Progress and achievements.** In the browser, see whether you are getting
   faster, earn achievements, and share a result as an image that does not give
   the solution away.

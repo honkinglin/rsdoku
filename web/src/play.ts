@@ -25,7 +25,7 @@ import { LEVELS, LEVEL_ORDER, categoryOf, nameLevel } from "./levels";
 import { lessonUrl, localizeLinks, siteUrl } from "./links";
 import { pop, shake, sweep } from "./motion";
 import { diagonalsAt, isOnBoard, type Kind, sizeOf } from "./puzzle-text";
-import { review } from "./review";
+import { type Review, review } from "./review";
 import { SETTINGS_KEY, type Settings, readSettings, storeSettings } from "./settings";
 import { linkTo, share, takeLinkedPuzzle } from "./share";
 import { skillPuzzle } from "./skill";
@@ -249,11 +249,12 @@ interface Win {
   /** Daily puzzles solved on days in a row. */
   days: number;
   earned: Achievement[];
+  result: Review | null;
 }
 
 /** Adds the game to the statistics if it has just been solved. */
 function countWin(): Win | null {
-  const { game, slot, seconds, hinted = false, date } = session;
+  const { game, slot, seconds, hinted = false, told, date } = session;
   if (!game.isSolved() || session.counted) return null;
   session.counted = true;
   const category = date ? "daily" : categoryOf(difficulty, kindOf(game));
@@ -263,20 +264,22 @@ function countWin(): Win | null {
   const isRepeat = date !== undefined && stats.days.includes(date);
   const isRecord = addWin(stats, { category, seconds, hinted, date, late });
   storeStats(stats);
+  const result = review(game.puzzle());
   if (!isRepeat) {
+    const used = result?.used.reduce((set, [technique]) => set | (1 << technique), 0);
     const skill = slot === "skill" ? currentSkill() : undefined;
     storeRecords([
-      { at: Date.now(), category, seconds: seconds && Math.floor(seconds), hinted, best: isRecord, date, skill },
+      { at: Date.now(), category, seconds: seconds && Math.floor(seconds), hinted, best: isRecord, date, skill, used, told },
     ]);
   }
   const days = date && !late ? currentStreak(stats, date) : 0;
   let news = "";
   if (isRecord) news = pick("，新纪录！", " A new best!");
   else if (days > 1) news = pick(`，每日一题连续 ${days} 天`, ` ${days} days in a row.`);
-  return { news, isRecord, best: stats.tallies[category].best, days, earned: award() };
+  return { news, isRecord, best: stats.tallies[category].best, days, earned: award(), result };
 }
 
-function showWin({ isRecord, best, days, earned }: Win) {
+function showWin({ isRecord, best, days, earned, result }: Win) {
   const { seconds, hinted, date, slot } = session;
   const time = element("win-time");
   time.hidden = seconds === undefined;
@@ -306,14 +309,15 @@ function showWin({ isRecord, best, days, earned }: Win) {
       return item;
     }),
   );
-  showReview();
+  showReview(result);
   winDialog.showModal();
 }
 
+const isTold = (technique: Technique) => !!((session.told ?? 0) & (1 << technique));
+
 /** Lists the techniques that the puzzle takes, with links to their lessons. */
-function showReview() {
+function showReview(result: Review | null) {
   const puzzle = session.game.puzzle();
-  const result = review(puzzle);
   element("win-review").hidden = !result;
   if (!result) return;
   element("win-skills").replaceChildren(
@@ -323,6 +327,7 @@ function showReview() {
       link.textContent = nameTechnique(technique);
       const item = document.createElement("li");
       item.append(link, ` ×${times}`);
+      if (isTold(technique)) item.append(pick("（看过讲解）", " (explained)"));
       return item;
     }),
   );
@@ -759,11 +764,13 @@ function advanceHint() {
   const step = hint.steps[hint.index];
   if (!hint.isTold) {
     hint.isTold = true;
+    noteTold();
     render();
     return;
   }
   if (hint.index < hint.steps.length - 1) {
     hint.index += 1;
+    noteTold();
     render();
     return;
   }
@@ -772,6 +779,17 @@ function advanceHint() {
   if (cell === undefined || digit === undefined) return;
   select(cell);
   finishMove(session.game.place(cell, digit));
+}
+
+/** Remembers that the technique on display had to be explained. A single that
+    follows from harder steps is not what the player was missing. */
+function noteTold() {
+  if (!hint) return;
+  const { steps, index } = hint;
+  const step = steps[index];
+  if (!step || (index > 0 && index === steps.length - 1)) return;
+  session.told = (session.told ?? 0) | (1 << step.technique);
+  store(session);
 }
 
 function closeHint() {
@@ -1053,6 +1071,7 @@ function syncGame() {
   if (saved.game.save() === session.game.save()) {
     session.seconds = saved.seconds;
     session.hinted ||= saved.hinted;
+    session.told = (session.told ?? 0) | (saved.told ?? 0) || undefined;
     session.counted ||= saved.counted;
     session.colors = saved.colors;
     session.at = saved.at;
